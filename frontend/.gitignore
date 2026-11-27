@@ -1,0 +1,4 @@
+# Local build/cache output
+node_modules/
+.next/
+*.tsbuildinfo
