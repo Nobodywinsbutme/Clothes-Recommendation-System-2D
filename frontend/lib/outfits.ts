@@ -97,11 +97,19 @@ export function recommendOutfit(
   answers: Answers,
   excluded: string[] = [],
 ): Outfit {
-  const preferences = Object.values(answers).flat();
-  const candidates = OUTFITS.filter((outfit) => !excluded.includes(outfit.id));
+  const aliases: Record<string, string[]> = {
+    "School": ["everyday", "casual"], "Work": ["work"], "Street / casual outing": ["casual", "everyday"], "Date": ["date"], "Party": ["party"],
+    "Simple and easy to wear": ["minimalist", "casual"], "Elegant": ["classic"], "Active": ["outdoor"], "Edgy": ["edgy"], "Soft / gentle": ["bohemian"],
+    "Fitted": ["slim"], "Regular": ["regular"], "Loose and comfortable": ["relaxed"],
+    "Light neutrals": ["neutral"], "Dark neutrals": ["mono"], "Warm tones": ["warm"], "Cool tones": ["cool"], "Accent color": ["colorful"],
+  };
+  // These aliases rank sample references; they do not assert catalog evidence.
+  const preferences = Object.values(answers).flat().flatMap(value => aliases[value] ?? [value]);
+  const eligible = OUTFITS.filter(outfit => answers.layout?.[0] === "Top + skirt" ? outfit.id === "look-7" : answers.layout?.[0] === "Top + trousers" ? outfit.id !== "look-7" : true);
+  const candidates = eligible.filter((outfit) => !excluded.includes(outfit.id));
   const pool = candidates.length
     ? candidates
-    : OUTFITS.filter((outfit) => outfit.id !== excluded.at(-1));
+    : eligible.filter((outfit) => outfit.id !== excluded.at(-1));
   return (
     [...pool].sort((a, b) => {
       const score = (outfit: Outfit) =>
@@ -110,7 +118,7 @@ export function recommendOutfit(
           0,
         );
       return score(b) - score(a);
-    })[0] ?? OUTFITS[0]
+    })[0] ?? eligible[0] ?? OUTFITS[0]
   );
 }
 

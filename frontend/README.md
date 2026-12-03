@@ -1,6 +1,6 @@
 # STYLE w us — frontend
 
-Next.js 14 App Router, React 18, TypeScript. Implements the supplied PDF's cream/merlot editorial design and uses all supplied images plus the styling video.
+Next.js App Router, React 18 and TypeScript. Cream/merlot styling with locally supplied images and video.
 
 ## Run
 
@@ -9,7 +9,37 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Select **Log in → Try the demo** to explore the complete flow without backend services. A fresh demo starts with an empty wardrobe.
+Open http://localhost:3000. Sign in or register using the running backend; configure `NEXT_PUBLIC_API_URL` if it is not at http://localhost:8080. Login and registration no longer offer a demo entry point.
+
+## Questionnaire and feedback
+
+Question wording follows the live [Clothing Dislike questionnaire](https://docs.google.com/spreadsheets/d/1XLJgGGUKPziqgIFSi-k6hX9XPcXzW28zV_UF9hk2MJk/edit), read on 2026-12-03 (Question Bank, Dislike Scenarios, Flow & Rules).
+
+- `/create` retains the introductory age screen and asks the seven required questions: occasion, layout, style, fit, palette, pattern and avoids. Specific color, trouser type and dress length appear conditionally. “None” is exclusive in the avoids question.
+- “Not quite” opens one primary dislike reason, then only its matching questions: top style, bottom/dress style, color, pattern, material/surface, overall combination or occasion mismatch.
+- Top questions branch into category, fit, sleeve or crop; bottom questions branch into category and optional skirt length. Color selection supports the 12 audited catalog color names. Material offers denim, cotton and knit texture.
+- The current look stays visible. Back preserves the path; changing an answer clears dependent feedback answers. Scope and item-to-keep conflicts are rejected.
+- Review shows the proposed changes before Apply. Cancel leaves the outfit and confirmed feedback unchanged. Apply is protected against duplicate clicks and stores the request in the current session draft. Long-term learning is not enabled.
+
+## Integration limits
+
+Recommendations currently rank seven static outfit collages. They have no catalog garment IDs or verified per-item category, color, fit, pattern, material or avoid evidence. Sample ranking uses approximate style/occasion/fit/palette aliases; it is not catalog filtering or AI inference.
+
+The garment replacement API and `items.jsonl` are not present in this checkout. Consequently Apply records a confirmed change request and reports that no verified replacement is available, retaining the original outfit. It does not fabricate item preservation, recolor an image or treat the whole outfit as disliked. Catalog answer choices describe the audited questionnaire vocabulary; runtime candidate counts are unavailable. Unknown tags do not satisfy an avoid: generation stops with an explanation when explicit avoids require verification. A requested dress also reports no match because the supplied collages contain separate pieces.
+
+The question builder supports a future dress context, including dress length and hiding absent tops; current collage feedback uses the separates context. Add real item/slot metadata and candidate availability before enabling garment replacement. Backend authentication contracts remain unchanged.
+
+Wardrobes and likes use localStorage partitioned by user email. Style drafts and confirmed feedback use sessionStorage (`style-draft:v2`); earlier drafts are not reused with the changed questionnaire. Data does not sync across devices. Share adds a copy to the user's local discovery board.
+
+## Other screens
+
+- `/`: public landing page and video.
+- `/login`, `/register`: account forms with pending/error states and password visibility.
+- `/dashboard`: studio navigation.
+- `/wardrobe`: locally saved looks and sharing.
+- `/discovery`, `/discovery-public`: reference looks, search, filters and likes. Guest likes lead to login.
+
+## Verification
 
 ```sh
 npm run typecheck
@@ -17,33 +47,6 @@ npm test
 npm run build
 ```
 
-## Screens and behaviour
+In restricted environments where Turbopack cannot bind an internal port, use `npm run build -- --webpack`.
 
-- `/`: public landing page, looping video with pause/audio controls and reduced-motion support.
-- `/login`, `/register`: labelled, autofill-friendly forms, password visibility, pending/error states, and retained input after failures.
-- `/dashboard`: personal studio, wardrobe artwork, and navigation.
-- `/create`: age selection, seven style questions, preference-based sample selection, a three-question refinement loop, confirmation, naming, and saving. Answers survive Back navigation and same-tab reloads.
-- `/wardrobe`: empty and populated states, locally saved outfits, and a keyboard-accessible Share button.
-- `/discovery` (also `/discovery-public`): seven supplied outfit references, text/tag search, For you / Latest / Most loved / Loved filters, and likes. Guest likes lead to login.
-
-## Integration boundaries and assumptions
-
-- Work is confined to `frontend/`. Existing backend and AI services are unchanged.
-- Branding, palette, typography, and navigation follow the PDF. Existing style questions are supplemented with the reference's wardrobe satisfaction question and a priority question because the PDF does not specify all seven question screens.
-- Real login and registration use the existing `/api/auth/login`, `/api/auth/register`, and `/api/auth/me` contracts via `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8080`). Run the existing backend/database for these actions; the app never pretends a failed login succeeded.
-- **Try the demo** is a separate, explicit browser session, not authentication. No demo password or account is created.
-- Recommendation, discovery, social persistence, and garment imagery contracts are not implemented by the backend. This frontend therefore uses a typed local reference collection instead of calling placeholder endpoints. Preference matching is deterministic tag scoring, not AI inference. Age, satisfaction, and priority are retained as profile answers; available sample tags score style, occasion, palette, fit, and season.
-- Wardrobes and likes are localStorage data, partitioned by signed-in email or demo identity. Draft answers use sessionStorage. These are frontend prototypes, not private server records; clearing browser data removes them and they do not sync across devices.
-- Share adds a copy to the current user's **local** Discovery board. It does not publish to a server or other users. Visible copy identifies sample/local behaviour. Reference authors, counts, and dates are display fixtures.
-- The existing history API is not used for sample saves: the supplied collages do not have real dataset garment IDs. Existing placeholder methods in `lib/api.ts` remain available for future integration but are not called by the new UI.
-- Google Fonts provides Playfair Display and DM Sans, with local serif/sans fallbacks. All clothing images and video are served locally.
-
-## Verification
-
-`npm test` checks preference matching, rejection rollover, searching, liked-only filtering, sort order, and source immutability. `npm run typecheck` validates all routes/components. `npm run build` checks the production bundle.
-
-Manual flow: demo login → create outfit → select age and answers → Not quite → refine → Love this look → confirm → name → save → share → Discovery → Loved. Also test guest likes, empty search, reload/back preservation, mobile navigation, and failed real login.
-
-## Dependency audit
-
-The requested Next.js 14 line is pinned to 14.2.35. The dependency audit on 2026-11-19 still reports two vulnerable packages: Next.js (critical) and its nested PostCSS (high). Fixing all reported advisories requires upgrading the framework major version; no automatic breaking upgrade was applied. Review these findings before public production deployment. The build passes, but that does not imply a clean security audit.
+Tests cover reference ranking/search/filtering, all seven feedback branches, conditional questionnaire controls, dress scope, supported sleeves and exclusive avoids. Manually check login/register without a demo panel, questionnaire Back navigation, each dislike path, upstream edits, cancel, review/apply and the no-match explanation. Real replacement generation remains an integration task.
