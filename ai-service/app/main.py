@@ -6,7 +6,7 @@ from . import config
 app = FastAPI(title="Fashion AI Service")
 
 # check_compatibility=False: tắt cảnh báo lệch phiên bản giữa qdrant-client và server Docker.
-_qdrant = QdrantClient(url=config.QDRANT_URL, check_compatibility=False)
+_qdrant = QdrantClient(url=config.QDRANT_URL, api_key=config.QDRANT_API_KEY, check_compatibility=False)
 _clip = {}  # cache lazy: model chỉ tải khi gọi lần đầu
 
 
