@@ -665,20 +665,6 @@ legend {
   text-underline-offset: 3px;
   font-weight: 500;
 }
-.demo-entry {
-  border-top: 1px solid var(--line);
-  margin-top: 25px;
-  padding-top: 20px;
-  text-align: center;
-}
-.demo-entry > p:first-child {
-  font-size: 0.85rem;
-  margin-bottom: 12px;
-}
-.demo-entry .field-help {
-  margin-top: 10px;
-  font-size: 0.75rem;
-}
 .error-message {
   border-left: 3px solid #a13c3f;
   background: #fff0ec;
@@ -1536,3 +1522,10 @@ h1[tabindex="-1"]:focus {
     transition-duration: 0.01ms !important;
   }
 }
+
+.feedback-context { display: flex; align-items: center; gap: 20px; text-align: left; margin: 24px 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+.feedback-context img { object-fit: contain; border-radius: 8px; }
+.feedback-summary { text-align: left; margin: 24px 0; }
+.feedback-summary > div { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.feedback-summary dt { font-size: .8rem; color: var(--muted); }
+.feedback-summary dd { margin: 6px 0 0; }

@@ -31,7 +31,7 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
     } catch (err) {
       setError(
         err instanceof TypeError
-          ? "We couldn’t reach the sign-in service. Please try again, or explore the demo below."
+          ? "We couldn’t reach the sign-in service. Please try again."
           : err instanceof Error
             ? err.message
             : "Something went wrong. Please try again.",
@@ -144,26 +144,7 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
               {register ? "Log in here" : "Register here"}
             </Link>
           </p>
-          <div className="demo-entry">
-            <p>Just looking around?</p>
-            <button
-              className="button button-secondary full-width"
-              disabled={busy}
-              onClick={() => {
-                try {
-                  auth.startDemo();
-                  router.push("/dashboard");
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
-              Try the demo
-            </button>
-            <p className="field-help">
-              No account needed. Demo outfits stay in this browser.
-            </p>
-          </div>
+
         </section>
       </main>
     </SiteShell>

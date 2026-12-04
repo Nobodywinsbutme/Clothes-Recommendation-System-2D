@@ -4,54 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Heart, LoaderCircle, RefreshCw, X } from "lucide-react";
-import {
-  AGE_OPTIONS,
-  QUESTIONS,
-  type OnboardingQuestion,
-} from "@/lib/questions";
+import { AGE_OPTIONS, onboardingQuestions, selectAnswer } from "@/lib/questions";
+import DislikeFollowUp, { type ConfirmedFeedback } from "./dislike-follow-up";
 import { OUTFITS, recommendOutfit, type Answers } from "@/lib/outfits";
 import { useStudio } from "@/lib/studio-context";
 import { useAuth } from "@/lib/auth-context";
-const QUESTIONS_ALL: OnboardingQuestion[] = [
-  {
-    id: "satisfaction",
-    title: "How satisfied are you with your wardrobe?",
-    subtitle: "Help us understand your daily style.",
-    options: [
-      { id: "inspired", label: "Very satisfied, looking for new ideas" },
-      { id: "refresh", label: "Satisfied, but could be better" },
-      { id: "restart", label: "Not satisfied, ready for a fresh start" },
-    ],
-  },
-  ...QUESTIONS,
-  {
-    id: "priority",
-    title: "What matters most in an outfit?",
-    subtitle: "One last detail before we put a look together.",
-    options: [
-      { id: "comfort", label: "Feeling comfortable all day" },
-      { id: "versatile", label: "Pieces I can wear in different ways" },
-      { id: "expression", label: "Showing a little personality" },
-    ],
-  },
-];
-const REFINEMENTS: OnboardingQuestion[] = [
-  {
-    ...QUESTIONS[0],
-    title: "What kind of outfit are you looking for?",
-    subtitle: "Let’s take your next look in a new direction.",
-  },
-  {
-    ...QUESTIONS[2],
-    title: "Let’s find your colours.",
-    subtitle: "Choose a palette for your next suggestion.",
-  },
-  {
-    ...QUESTIONS[3],
-    title: "How should this look feel?",
-    subtitle: "A small adjustment can make all the difference.",
-  },
-];
 type Stage = "age" | "questions" | "result" | "refine" | "confirmed" | "name";
 interface Draft {
   stage: Stage;
@@ -60,6 +17,7 @@ interface Draft {
   rejected: string[];
   outfitId: string;
   name: string;
+  feedback?: ConfirmedFeedback[];
 }
 const INITIAL: Draft = {
   stage: "age",
@@ -79,7 +37,7 @@ function validDraft(value: unknown): value is Draft {
     Number.isInteger(d.step) &&
     d.step >= 0 &&
     d.step <
-      (d.stage === "refine" ? REFINEMENTS.length : QUESTIONS_ALL.length) &&
+      onboardingQuestions(d.answers ?? {}).length &&
     !!d.answers &&
     typeof d.answers === "object" &&
     Object.values(d.answers).every(
@@ -97,7 +55,7 @@ function validDraft(value: unknown): value is Draft {
 export default function OutfitBuilder() {
   const { user } = useAuth();
   const { save, ready, error: storageError } = useStudio();
-  const key = `style-draft:v1:${user?.email}`;
+  const key = `style-draft:v2:${user?.email}`;
   const [draft, setDraft] = useState<Draft>(INITIAL);
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -137,7 +95,8 @@ export default function OutfitBuilder() {
     if (hydrated) heading.current?.focus();
   }, [draft.stage, draft.step, hydrated]);
   const { stage, step, answers } = draft;
-  const question = stage === "refine" ? REFINEMENTS[step] : QUESTIONS_ALL[step];
+  const QUESTIONS_ALL = onboardingQuestions(answers);
+  const question = QUESTIONS_ALL[step];
   const outfit = OUTFITS.find((item) => item.id === draft.outfitId);
   const progress =
     stage === "age"
@@ -153,17 +112,21 @@ export default function OutfitBuilder() {
         ...previous,
         answers: {
           ...previous.answers,
-          [questionId]: multi
-            ? current.includes(option)
-              ? current.filter((v) => v !== option)
-              : [...current, option]
-            : [option],
+          [questionId]: selectAnswer(current, option, multi),
         },
       };
     });
   }
   function generate() {
     if (busy) return;
+    if (draft.answers.layout?.includes("Dress")) {
+      setError("No dress is available in the current reference collection. Go back to choose another layout; your answers have been kept.");
+      return;
+    }
+    if (draft.answers.avoids?.some(value => value !== "None")) {
+      setError("The current reference images do not have verified garment details for your avoids. We cannot show a verified match yet. Your constraints have been kept; go back to review them.");
+      return;
+    }
     setBusy(true);
     setError("");
     timer.current = setTimeout(() => {
@@ -191,8 +154,7 @@ export default function OutfitBuilder() {
       setError("Choose an option to continue.");
       return;
     }
-    const last =
-      stage === "refine" ? REFINEMENTS.length - 1 : QUESTIONS_ALL.length - 1;
+    const last = QUESTIONS_ALL.length - 1;
     if (step === last) generate();
     else setDraft((d) => ({ ...d, step: d.step + 1 }));
   }
@@ -305,11 +267,16 @@ export default function OutfitBuilder() {
               </button>
             </form>
           </>
-        ) : stage === "questions" || stage === "refine" ? (
+        ) : stage === "refine" && outfit ? (
+          <DislikeFollowUp key={outfit.id} outfit={outfit}
+            onCancel={() => setDraft(d => ({ ...d, stage: "result", step: 0 }))}
+            onApply={feedback => setDraft(d => ({ ...d, feedback: [...(d.feedback ?? []), feedback] }))}
+          />
+        ) : stage === "questions" ? (
           <>
             <p className="eyebrow">
-              {stage === "refine" ? "REFINEMENT" : "QUESTION"} {step + 1} OF{" "}
-              {stage === "refine" ? REFINEMENTS.length : QUESTIONS_ALL.length}
+              QUESTION {step + 1} OF{" "}
+              {QUESTIONS_ALL.length}
             </p>
             <h1 ref={heading} tabIndex={-1}>
               {question.title}
@@ -350,7 +317,7 @@ export default function OutfitBuilder() {
                 ))}
               </fieldset>
               {question.multi && (
-                <p className="field-help">Choose as many as you like.</p>
+                <p className="field-help">Choose as many as you like. “None” clears the other selections.</p>
               )}
               <div className="builder-actions">
                 <button
@@ -417,7 +384,6 @@ export default function OutfitBuilder() {
                         ...d,
                         stage: "refine",
                         step: 0,
-                        rejected: [...d.rejected, d.outfitId],
                       }))
                     }
                   >

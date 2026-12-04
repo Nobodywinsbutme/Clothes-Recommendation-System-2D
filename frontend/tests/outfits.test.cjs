@@ -61,3 +61,10 @@ test("Latest and Most loved sort correctly without mutating the source", () => {
     order,
   );
 });
+
+test("updated questionnaire ranks intent and keeps the requested separates layout", () => {
+  assert.equal(recommendOutfit({ layout: ["Top + skirt"] }).id, "look-7");
+  assert.notEqual(recommendOutfit({ layout: ["Top + trousers"] }).id, "look-7");
+  assert.equal(recommendOutfit({ layout: ["Top + skirt"] }, ["look-7"]).id, "look-7");
+  assert.equal(recommendOutfit({ style: ["Edgy"], occasion: ["Work"], palette: ["Dark neutrals"] }).id, "look-6");
+});
