@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
+import LookPhotos from "@/components/look-photos";
 import { useState } from "react";
 import { Check, Share2, Shirt, Plus, LoaderCircle } from "lucide-react";
 import SiteShell from "@/components/site-shell";
 import AuthGate from "@/components/auth-gate";
 import { useStudio } from "@/lib/studio-context";
-import { OUTFITS } from "@/lib/outfits";
 export default function WardrobePage() {
   const { saved, ready, share, error: storageError } = useStudio();
   const [error, setError] = useState("");
@@ -44,18 +43,11 @@ export default function WardrobePage() {
           ) : saved.length ? (
             <div className="outfit-grid">
               {saved.map((item) => {
-                const outfit = OUTFITS.find(
-                  (look) => look.id === item.outfitId,
-                )!;
+                const outfit = item;
                 return (
                   <article className="saved-card" key={item.id}>
                     <div className="outfit-image">
-                      <Image
-                        src={outfit.image}
-                        alt={outfit.description}
-                        fill
-                        sizes="(max-width: 650px) 90vw, 33vw"
-                      />
+                      <LookPhotos outfit={outfit}/>
                     </div>
                     <div className="saved-card-copy">
                       <h2>{item.title}</h2>
@@ -69,12 +61,12 @@ export default function WardrobePage() {
                       <button
                         className="button button-secondary full-width"
                         disabled={item.shared}
-                        onClick={() => {
+                        onClick={async () => {
                           try {
-                            share(item.id);
+                            await share(item.id);
                             setError("");
                             setMessage(
-                              `${item.title} is now in your local Discovery board.`,
+                              `${item.title} is now in Discovery.`,
                             );
                           } catch (e) {
                             setError((e as Error).message);
@@ -108,10 +100,7 @@ export default function WardrobePage() {
               </Link>
             </div>
           )}
-          <p className="local-note">
-            Your wardrobe is saved in this browser. Sharing adds a look to your
-            local Discovery board.
-          </p>
+
         </main>
       </AuthGate>
     </SiteShell>

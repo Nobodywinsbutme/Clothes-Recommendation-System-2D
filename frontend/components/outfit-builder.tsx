@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Heart, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { AGE_OPTIONS, onboardingQuestions, selectAnswer } from "@/lib/questions";
+import LookPhotos from "./look-photos";
 import DislikeFollowUp, { type ConfirmedFeedback } from "./dislike-follow-up";
-import { OUTFITS, recommendOutfit, type Answers } from "@/lib/outfits";
+import { type Outfit, type Answers } from "@/lib/outfits";
 import { useStudio } from "@/lib/studio-context";
 import { useAuth } from "@/lib/auth-context";
 type Stage = "age" | "questions" | "result" | "refine" | "confirmed" | "name";
@@ -14,16 +15,14 @@ interface Draft {
   stage: Stage;
   step: number;
   answers: Answers;
-  rejected: string[];
   outfitId: string;
+  look?: Outfit;
   name: string;
-  feedback?: ConfirmedFeedback[];
 }
 const INITIAL: Draft = {
   stage: "age",
   step: 0,
   answers: {},
-  rejected: [],
   outfitId: "",
   name: "",
 };
@@ -44,25 +43,22 @@ function validDraft(value: unknown): value is Draft {
       (answer) =>
         Array.isArray(answer) && answer.every((v) => typeof v === "string"),
     ) &&
-    Array.isArray(d.rejected) &&
-    d.rejected.every((id) => typeof id === "string") &&
     typeof d.name === "string" &&
     (d.outfitId === ""
       ? ["age", "questions"].includes(d.stage)
-      : OUTFITS.some((o) => o.id === d.outfitId))
+      : d.look?.id === d.outfitId && !!d.look.items?.length)
   );
 }
 export default function OutfitBuilder() {
   const { user } = useAuth();
-  const { save, ready, error: storageError } = useStudio();
-  const key = `style-draft:v2:${user?.email}`;
+  const { save, love, suggest, ready, error: storageError } = useStudio();
+  const key = `style-draft:v3:${user?.email}`;
   const [draft, setDraft] = useState<Draft>(INITIAL);
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draftWarning, setDraftWarning] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
   const router = useRouter();
   useEffect(() => {
     try {
@@ -77,9 +73,6 @@ export default function OutfitBuilder() {
       );
     }
     setHydrated(true);
-    return () => {
-      clearTimeout(timer.current);
-    };
   }, [key]);
   useEffect(() => {
     if (!hydrated) return;
@@ -97,7 +90,7 @@ export default function OutfitBuilder() {
   const { stage, step, answers } = draft;
   const QUESTIONS_ALL = onboardingQuestions(answers);
   const question = QUESTIONS_ALL[step];
-  const outfit = OUTFITS.find((item) => item.id === draft.outfitId);
+  const outfit = draft.look;
   const progress =
     stage === "age"
       ? 0
@@ -117,28 +110,23 @@ export default function OutfitBuilder() {
       };
     });
   }
-  function generate() {
+  async function generate(feedback?: ConfirmedFeedback) {
     if (busy) return;
-    if (draft.answers.layout?.includes("Dress")) {
-      setError("No dress is available in the current reference collection. Go back to choose another layout; your answers have been kept.");
-      return;
-    }
-    if (draft.answers.avoids?.some(value => value !== "None")) {
-      setError("The current reference images do not have verified garment details for your avoids. We cannot show a verified match yet. Your constraints have been kept; go back to review them.");
-      return;
-    }
     setBusy(true);
     setError("");
-    timer.current = setTimeout(() => {
-      const result = recommendOutfit(draft.answers, draft.rejected);
-      setDraft((d) => ({
-        ...d,
-        stage: "result",
-        step: 0,
-        outfitId: result.id,
-      }));
-      setBusy(false);
-    }, 500);
+    try {
+      const active = Object.fromEntries(onboardingQuestions(answers).map(q=>[q.id,answers[q.id] ?? []]));
+      const look = await suggest(active, feedback?.outfitId, feedback?.answers);
+      setDraft(d=>({...d, stage:"result",step:0,look,outfitId:look.id}));
+    } catch(e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function confirmLove() {
+    if (busy || !outfit) return;
+    setBusy(true);
+    try { await love(outfit.id,true); setDraft(d=>({...d,stage:"confirmed"})); }
+    catch(e) {setError((e as Error).message);}
+    finally {setBusy(false);}
   }
   function next(event: FormEvent) {
     event.preventDefault();
@@ -166,13 +154,13 @@ export default function OutfitBuilder() {
       step: Math.max(0, d.step - 1),
     }));
   }
-  function saveOutfit(event: FormEvent) {
+  async function saveOutfit(event: FormEvent) {
     event.preventDefault();
     if (busy || !outfit) return;
     setError("");
     try {
-      save(outfit.id, draft.name);
       setBusy(true);
+      await save(outfit.id, draft.name);
       try {
         sessionStorage.removeItem(key);
       } catch {
@@ -180,6 +168,7 @@ export default function OutfitBuilder() {
       }
       router.push("/wardrobe");
     } catch (e) {
+      setBusy(false);
       setError((e as Error).message);
     }
   }
@@ -270,7 +259,7 @@ export default function OutfitBuilder() {
         ) : stage === "refine" && outfit ? (
           <DislikeFollowUp key={outfit.id} outfit={outfit}
             onCancel={() => setDraft(d => ({ ...d, stage: "result", step: 0 }))}
-            onApply={feedback => setDraft(d => ({ ...d, feedback: [...(d.feedback ?? []), feedback] }))}
+            busy={busy} onApply={generate}
           />
         ) : stage === "questions" ? (
           <>
@@ -365,17 +354,12 @@ export default function OutfitBuilder() {
                   : "Give your new favourite a name to remember."}
             </p>
             <div className="result-image">
-              <Image
-                src={outfit.image}
-                alt={outfit.description}
-                fill
-                sizes="300px"
-                priority
-              />
+              <LookPhotos outfit={outfit} />
             </div>
             {stage === "result" && (
               <>
                 <p className="result-title">{outfit.title}</p>
+                {answers.avoids?.some(v=>v!=="None") && <p className="field-help">We checked the available catalog tags for your exclusions. Please check the photos for unlabelled details.</p>}
                 <div className="builder-actions">
                   <button
                     className="button button-secondary"
@@ -392,9 +376,7 @@ export default function OutfitBuilder() {
                   </button>
                   <button
                     className="button"
-                    onClick={() =>
-                      setDraft((d) => ({ ...d, stage: "confirmed" }))
-                    }
+                    disabled={busy} onClick={confirmLove}
                   >
                     <Heart size={17} />
                     Love this look
@@ -475,10 +457,7 @@ export default function OutfitBuilder() {
             {error || storageError}
           </p>
         )}
-        <p className="local-note">
-          Sample styling experience · Curated from the supplied outfit
-          collection.
-        </p>
+
       </div>
     </main>
   );

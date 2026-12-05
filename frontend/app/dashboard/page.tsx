@@ -6,7 +6,7 @@ import SiteShell from "@/components/site-shell";
 import AuthGate from "@/components/auth-gate";
 import { useAuth } from "@/lib/auth-context";
 export default function Dashboard() {
-  const { user, isDemo } = useAuth();
+  const { user } = useAuth();
   return (
     <SiteShell>
       <AuthGate>
@@ -57,10 +57,6 @@ export default function Dashboard() {
               <span>Explore the outfits</span>
             </Link>
           </div>
-          <p className="local-note">
-            {isDemo ? "Demo studio" : "Style studio"} · Sample recommendations
-            and your wardrobe are saved in this browser.
-          </p>
         </main>
       </AuthGate>
     </SiteShell>

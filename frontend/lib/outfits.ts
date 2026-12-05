@@ -1,7 +1,9 @@
+export interface CatalogItem { id: string; slot: string; category: string; color: string; image: string }
 export interface Outfit {
   id: string;
   title: string;
   image: string;
+  items?: CatalogItem[];
   description: string;
   author: string;
   likes: number;
@@ -139,9 +141,7 @@ export function filterOutfits(
     )
     .sort((a, b) =>
       filter === "Most loved"
-        ? b.likes +
-          Number(liked.includes(b.id)) -
-          (a.likes + Number(liked.includes(a.id)))
+        ? b.likes - a.likes
         : filter === "Latest"
           ? Date.parse(b.createdAt) - Date.parse(a.createdAt)
           : 0,
