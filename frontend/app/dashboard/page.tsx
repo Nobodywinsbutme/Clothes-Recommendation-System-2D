@@ -6,7 +6,7 @@ import SiteShell from "@/components/site-shell";
 import AuthGate from "@/components/auth-gate";
 import { useAuth } from "@/lib/auth-context";
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
   return (
     <SiteShell>
       <AuthGate>

@@ -33,7 +33,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/studio", "/api/catalog/img/**").permitAll()
-                .requestMatchers("/api/auth/**", "/api/health", "/api/ping-ai", "/actuator/health").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/health", "/api/ping-ai", "/actuator/health").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
