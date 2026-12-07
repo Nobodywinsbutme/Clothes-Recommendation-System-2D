@@ -6,6 +6,7 @@
 # data (DeepFashion is large, do not commit)
 data/*
 !data/README.md
+!data/all_outfits.zip
 # java
 backend/target/
 *.class
