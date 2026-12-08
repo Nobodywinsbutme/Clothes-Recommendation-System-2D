@@ -14,7 +14,7 @@ spring:
   jpa:
     defer-datasource-initialization: true
     hibernate:
-      ddl-auto: update   # dev only; đổi sang Flyway khi schema ổn định
+      ddl-auto: validate   # flyway owns the schema; hibernate only checks it
     open-in-view: false
 
 app:
@@ -25,6 +25,7 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8000}
+    timeout: ${AI_SERVICE_TIMEOUT:3s}
 
 management:
   endpoints:
