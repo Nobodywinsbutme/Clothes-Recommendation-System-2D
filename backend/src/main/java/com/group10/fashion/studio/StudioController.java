@@ -106,6 +106,7 @@ public class StudioController {
     }
 
     @PostMapping("/suggest")
+    @Transactional
     public Look suggest(Authentication auth, @Valid @RequestBody Suggest body) {
         long uid = viewer(auth);
         Map<String,Object> input = new HashMap<>();
@@ -118,7 +119,21 @@ public class StudioController {
             if (previous.isEmpty()) throw missing();
             input.put("previous", parse(previous.get(0).get("items").toString()));
             input.put("answers", parse(previous.get(0).get("answers").toString()));
+            input.put("priorPairs", db.queryForList("""
+                WITH RECURSIVE chain(id,pair_key) AS (
+                    SELECT id,pair_key FROM studio_looks WHERE id=? AND owner_id=?
+                    UNION ALL
+                    SELECT p.id,p.pair_key FROM chain c JOIN studio_replacements r ON r.child_id=c.id
+                    JOIN studio_looks p ON p.id=r.parent_id WHERE p.owner_id=?
+                ) SELECT pair_key FROM chain
+                """, String.class, body.previousId().toString(), uid, uid));
         }
+        input.put("preferences", db.query("""
+            SELECT p.items,p.pair_key,c.feedback FROM studio_replacements r
+            JOIN studio_looks c ON c.id=r.child_id JOIN studio_looks p ON p.id=r.parent_id
+            WHERE c.owner_id=? AND r.lasting=TRUE
+            """, (rs,n) -> Map.of("items",parse(rs.getString("items")), "pair",rs.getString("pair_key"),
+                                   "feedback",parse(rs.getString("feedback"))), uid));
         Map<String,Double> popularity = new HashMap<>();
         db.query("""
             WITH signals AS (
@@ -128,6 +143,8 @@ public class StudioController {
                 JOIN JSON_TABLE(s.items,'$[*]' COLUMNS(item_id VARCHAR(40) PATH '$.id')) i ON i.item_id IS NOT NULL
             ), interactions AS (
                 SELECT signal_key, owner_id AS uid, 0 AS loved FROM signals
+                UNION ALL
+                SELECT s.signal_key,i.user_id,0 FROM studio_impressions i JOIN signals s ON s.id=i.look_id
                 UNION ALL
                 SELECT s.signal_key,l.user_id,1 FROM studio_loves l JOIN signals s ON l.look_key=s.id
             ), accounts AS (
@@ -152,11 +169,26 @@ public class StudioController {
         String title=StreamSupport.stream(items.spliterator(),false).map(i->i.get("category").asText()).collect(Collectors.joining(" + "));
         db.update("INSERT INTO studio_looks(id,owner_id,title,items,answers,feedback,pair_key) VALUES(?,?,?,?,?,?,?)",
                 id,uid,title,items.toString(),encode(input.get("answers")),encode(feedback),pair);
+        if (body.previousId()!=null) {
+            db.update("INSERT INTO studio_replacements(child_id,parent_id,lasting) VALUES(?,?,?)",
+                    id, body.previousId().toString(), List.of("lasting").equals(feedback.get("persistence")));
+        }
         return new Look(id,title,users.findById(uid).orElseThrow().getDisplayName(),items,
                 java.time.Instant.now().toString(),true,false,false,0);
     }
 
     private ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND); }
+
+    @PutMapping("/{id}/impression")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void impression(Authentication auth, @PathVariable UUID id) {
+        long uid=viewer(auth);
+        db.update("""
+            INSERT INTO studio_impressions(user_id,look_id)
+            SELECT ?,id FROM studio_looks WHERE id=? AND (owner_id=? OR shared_at IS NOT NULL)
+            ON DUPLICATE KEY UPDATE look_id=studio_impressions.look_id
+            """, uid,id.toString(),uid);
+    }
 
     @PutMapping("/{id}/save")
     public Map<String,Boolean> save(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Name name) {

@@ -9,8 +9,10 @@ collection `fashion_items` trong Qdrant. Mọi thành viên chạy bước này 
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -20,7 +22,9 @@ def main():
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser(description="Nạp seed/ vào Qdrant")
     ap.add_argument("--seed-dir", type=Path, default=root / "seed")
-    ap.add_argument("--qdrant-url", default="http://localhost:6333")
+    target = ap.add_mutually_exclusive_group()
+    target.add_argument("--qdrant-url", default="http://localhost:6333")
+    target.add_argument("--cloud", action="store_true", help="dùng QDRANT_URL và QDRANT_API_KEY từ môi trường hoặc .env")
     ap.add_argument("--collection", default="fashion_items")
     ap.add_argument("--recreate", action="store_true", help="xóa collection cũ rồi tạo lại")
     ap.add_argument("--batch-size", type=int, default=500)
@@ -41,7 +45,16 @@ def main():
         raise SystemExit(f"Lệch số lượng: {len(items)} món nhưng {len(vectors)} vector.")
     print(f"Đọc {len(items)} món, vector {vectors.shape[1]} chiều.")
 
-    client = QdrantClient(url=args.qdrant_url, check_compatibility=False)
+    url, api_key = args.qdrant_url, None
+    if args.cloud:
+        from dotenv import load_dotenv
+
+        load_dotenv(root / ".env")
+        url = os.getenv("QDRANT_URL", "")
+        api_key = os.getenv("QDRANT_API_KEY")
+        if urlsplit(url).scheme != "https" or not api_key:
+            raise SystemExit("--cloud cần QDRANT_URL dùng HTTPS và QDRANT_API_KEY.")
+    client = QdrantClient(url=url, api_key=api_key, check_compatibility=False)
     if args.recreate and client.collection_exists(args.collection):
         client.delete_collection(args.collection)
     if not client.collection_exists(args.collection):

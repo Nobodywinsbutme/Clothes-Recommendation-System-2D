@@ -5,12 +5,13 @@ import { Check } from "lucide-react";
 import { dislikeQuestions, type FeedbackAnswers } from "@/lib/questions";
 import type { Outfit } from "@/lib/outfits";
 
-export interface ConfirmedFeedback { outfitId: string; answers: FeedbackAnswers; persistence: "session"; confirmedAt: string }
+export interface ConfirmedFeedback { outfitId: string; answers: FeedbackAnswers; confirmedAt: string }
 export default function DislikeFollowUp({ outfit, onCancel, onApply, busy }: {
   outfit: Outfit; busy:boolean; onCancel: () => void; onApply: (feedback: ConfirmedFeedback) => void;
 }) {
   const [answers, setAnswers] = useState<FeedbackAnswers>({});
   const [step, setStep] = useState(0);
+  const [lasting, setLasting] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const questions = dislikeQuestions(answers, outfit.items?.[0]?.slot === "dress" ? "dress" : "separates");
@@ -47,10 +48,12 @@ export default function DislikeFollowUp({ outfit, onCancel, onApply, busy }: {
       <div className="builder-actions"><button type="button" className="button button-secondary" onClick={() => { setError(""); step ? setStep(s => s - 1) : onCancel(); }}>Back</button><button type="submit" className="button">Continue</button></div>
     </form> : <>
       <dl className="feedback-summary">{questions.map(q => <div key={q.id}><dt>{q.title}</dt><dd>{answers[q.id]?.join(", ")}</dd></div>)}</dl>
+      <label className="choice"><input type="checkbox" checked={lasting} onChange={e => setLasting(e.target.checked)} />
+        Remember this preference for future suggestions</label>
 
       <div className="builder-actions"><button className="button button-secondary" disabled={busy} onClick={onCancel}>Cancel and keep current outfit</button><button className="button" disabled={busy} onClick={() => {
         if (busy) return;
-        onApply({ outfitId: outfit.id, answers, persistence: "session", confirmedAt: new Date().toISOString() });
+        onApply({ outfitId: outfit.id, answers: {...answers, persistence: [lasting ? "lasting" : "session"]}, confirmedAt: new Date().toISOString() });
 
       }}>Apply change</button></div>
       <button className="subtle-button" onClick={() => setStep(questions.length - 1)}>Back to answers</button>

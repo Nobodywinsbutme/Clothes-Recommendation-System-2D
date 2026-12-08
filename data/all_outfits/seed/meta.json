@@ -1,0 +1,15 @@
+{
+  "model": "ViT-B-32/openai",
+  "items": 418,
+  "outfits": 77,
+  "vector_dim": 512,
+  "datasets": [
+    "pinterest_complete_the_look",
+    "user_collages"
+  ],
+  "duplicate_source_skipped": "-17(1).webp",
+  "duplicate_sources_skipped": [
+    "-17(2).webp",
+    "-44(1).webp"
+  ]
+}

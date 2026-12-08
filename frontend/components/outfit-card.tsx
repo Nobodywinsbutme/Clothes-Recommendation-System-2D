@@ -1,6 +1,9 @@
 "use client";
 import LookPhotos from "./look-photos";
 import { Heart } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { API } from "@/lib/api";
 import type { Outfit } from "@/lib/outfits";
 export default function OutfitCard({
   outfit,
@@ -11,8 +14,22 @@ export default function OutfitCard({
   liked: boolean;
   onLike: () => void;
 }) {
+  const article = useRef<HTMLElement>(null);
+  const { token } = useAuth();
+  useEffect(() => {
+    if (!token || !article.current || !outfit.items?.length) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void fetch(API + "/api/studio/" + encodeURIComponent(outfit.id) + "/impression", {
+        method: "PUT", headers: {Authorization: "Bearer " + token},
+      }).catch(() => {});
+    });
+    observer.observe(article.current);
+    return () => observer.disconnect();
+  }, [token, outfit.id, outfit.items?.length]);
   return (
-    <article className="outfit-card">
+    <article className="outfit-card" ref={article}>
       <div className="card-author">
         <span className="avatar" aria-hidden="true">
           {outfit.author

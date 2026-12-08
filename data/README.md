@@ -18,38 +18,27 @@ và ảnh chấm bi gửi hai lần được nhận diện để không thêm tr
   dữ liệu cùng thứ tự với 418 vector 512 chiều, model ViT-B-32/openai. `id`
   và `category_type` phù hợp với `load_qdrant.py` của nhánh Kiên.
 - `all_outfits/gallery.html`: xem ảnh gốc và từng món cùng lúc.
-- `all_outfits.zip`: bản đầy đủ được Git theo dõi để Kiên nhận qua GitHub.
 
-```bash
-open data/all_outfits/gallery.html
+Git theo dõi trực tiếp thư mục `data/all_outfits/`. Sau khi clone hoặc pull,
+mở `data/all_outfits/gallery.html` để xem ảnh. Khi cập nhật dataset, commit
+các file thay đổi trong thư mục này. ZIP do các script tạo chỉ là bản xuất cục bộ.
+
+### Nạp lên Qdrant Cloud
+
+Điền endpoint HTTPS của cluster vào `QDRANT_URL` và API key có quyền ghi vào
+`QDRANT_API_KEY` trong file `.env` ở gốc repo. Chạy từ gốc repo trong môi
+trường Python có `numpy`, `qdrant-client` và `python-dotenv`:
+
+```powershell
+python ai-service/scripts/load_qdrant.py --cloud --seed-dir data/all_outfits/seed --collection all_outfits
 ```
 
-Để Kiên nhận bộ này qua GitHub, commit cả `data/all_outfits.zip` và các script,
-README trên nhánh Ngọc, push lên origin, rồi **merge nhánh Ngọc vào nhánh Kiên**.
-Chỉ `git pull` trên nhánh Kiên không tự lấy commit thuộc nhánh Ngọc. Sau khi
-merge và pull về máy Kiên, giải nén bản đầy đủ (nên sao lưu thư mục cũ nếu cần):
+Lệnh tạo collection nếu cần rồi upsert theo ID. Khi nạp lại vào cùng collection,
+các ID trùng sẽ được cập nhật. Trong Qdrant Cloud Dashboard, mở Collections →
+`all_outfits` để xem 418 điểm. Mỗi điểm gồm vector và metadata với đường dẫn ảnh
+tương đối; file ảnh nằm trong repo. Để chạy trên Qdrant cục bộ tại cổng 6333,
+bỏ tùy chọn `--cloud`.
 
-```bash
-cd /duong/dan/Clothes-Recommendation-System-2D
-mv data/all_outfits data/all_outfits_backup  # chỉ chạy nếu thư mục cũ tồn tại
-ditto -x -k data/all_outfits.zip data
-```
-
-Nhánh Kiên có `ai-service/scripts/load_qdrant.py`; khi Qdrant đang chạy, lệnh
-sau thay collection `fashion_items` bằng 418 món của bộ này:
-
-```bash
-python3 ai-service/scripts/load_qdrant.py \
-  --seed-dir data/all_outfits/seed --collection fashion_items --recreate
-```
-
-`--recreate` xóa collection `fashion_items` cũ trước khi nạp. Nếu muốn kiểm tra
-riêng trước khi thay collection đang dùng, bỏ `--recreate` và đổi
-`--collection all_outfits`.
-
-Trong hai đợt ảnh mới, collage trùng và phụ kiện không phù hợp đã được loại khỏi
-danh mục. Thư mục `data/all_outfits/` bị Git ignore; file ZIP là bản dùng để
-chia sẻ qua GitHub. Mọi chỉnh sửa dataset cần đóng gói lại ZIP trước khi commit.
 Ảnh Pinterest cũ không có nhãn phong cách nên `style` là `unknown`; màu và phong
 cách của collage người dùng gửi được gắn thủ công. Duyệt `gallery.html` và các
 `review_note` trước khi dùng dữ liệu cho huấn luyện.

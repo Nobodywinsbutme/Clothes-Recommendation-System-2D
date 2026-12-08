@@ -42,7 +42,7 @@ export function dislikeQuestions(a: FeedbackAnswers, layout: OutfitLayout): Onbo
   const value = (id: string) => a[id]?.[0];
   const dress = layout === "dress";
   const result = [question("reason", "What do you dislike about this outfit?", [
-    ...(!dress ? ["Top style"] : []), "Bottom / dress style", "Color", "Pattern", "Material / surface", "Overall combination", "Not right for the occasion",
+    ...(!dress ? ["Top style", "Reject only this pairing"] : []), "Bottom / dress style", "Color", "Pattern", "Material / surface", "Overall combination", "Not right for the occasion",
   ])];
   const add = (id: string, title: string, labels: string[]) => result.push(question(id, title, labels));
   const palette = () => {

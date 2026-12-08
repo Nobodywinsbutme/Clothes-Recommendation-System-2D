@@ -19,3 +19,17 @@ CREATE TABLE IF NOT EXISTS studio_loves (
     INDEX (look_key),
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS studio_replacements (
+    child_id CHAR(36) PRIMARY KEY,
+    parent_id CHAR(36) NOT NULL,
+    lasting BOOLEAN NOT NULL,
+    FOREIGN KEY (child_id) REFERENCES studio_looks(id),
+    FOREIGN KEY (parent_id) REFERENCES studio_looks(id)
+);
+CREATE TABLE IF NOT EXISTS studio_impressions (
+    user_id BIGINT NOT NULL,
+    look_id CHAR(36) NOT NULL,
+    PRIMARY KEY (user_id, look_id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (look_id) REFERENCES studio_looks(id)
+);
