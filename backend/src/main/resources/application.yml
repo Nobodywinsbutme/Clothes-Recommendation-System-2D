@@ -22,6 +22,10 @@ app:
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     timeout: ${AI_SERVICE_TIMEOUT:3s}
+  catalog:
+    # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
+    seed-file: ${CATALOG_SEED_FILE:../seed/items.jsonl}
+    image-dir: ${CATALOG_IMAGE_DIR:../data/img}
 
 management:
   endpoints:
