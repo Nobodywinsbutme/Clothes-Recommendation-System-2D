@@ -41,7 +41,7 @@ services:
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-fashion_items}
       CATALOG_IMAGE_DIR: /catalog/img
     volumes:
-      - ./data/img:/catalog/img:ro
+      - ./data/all_outfits/items:/catalog/img:ro
     ports:
       - "8000:8000"
     depends_on:
@@ -61,7 +61,7 @@ services:
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     volumes:
-      - ./data/img:/catalog/img:ro
+      - ./data/all_outfits/items:/catalog/img:ro
     ports:
       - "8080:8080"
     depends_on:
