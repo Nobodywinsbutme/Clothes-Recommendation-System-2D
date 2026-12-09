@@ -1,7 +1,7 @@
 FROM python:3.14-slim
 WORKDIR /app
 # Bản CPU của torch (nhẹ, chạy được trên cả Mac Apple Silicon lẫn Windows/WSL2).
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app

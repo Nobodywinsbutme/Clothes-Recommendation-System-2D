@@ -11,7 +11,10 @@ from qdrant_client import models
 
 from . import config
 
-IMAGE_ROOT = Path(os.getenv("CATALOG_IMAGE_DIR", Path(__file__).resolve().parents[2] / "data/img")).resolve()
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+IMAGE_ROOT = Path(os.getenv("CATALOG_IMAGE_DIR", DATA_DIR / (
+    "all_outfits/items" if config.COLLECTION == "all_outfits" else "img"
+))).resolve()
 TOPS = "Blouse Button-Down Tank Top Tee Sweater Flannel Hoodie Henley Jersey Turtleneck Halter".split()
 PANTS = "Jeans Chinos Shorts Joggers Sweatpants Jeggings Cutoffs Sweatshorts Leggings Culottes Gauchos Jodhpurs Capris".split()
 NEUTRAL = {"black", "white", "gray", "beige", "brown"}
@@ -88,6 +91,23 @@ def personal_history(records):
 
 def candidates(q, clip, vector, slot, categories, answers, excluded, popularity, penalties, directions):
     """Lấy tối đa 300 ứng viên; dùng mô tả bốn món đầu để tính cosine và giữ 48 món."""
+    if config.COLLECTION == "all_outfits":
+        # Keep the requested subtype in the CLIP prompt; the catalog labels are broader.
+        if slot == "top":
+            if categories == ["Sweater"]:
+                categories = ["sweater", "cardigan"]
+            elif categories == TOPS:
+                categories = ["top", "Shirts & Tops", "sweater", "cardigan"]
+            else:
+                categories = ["top", "Shirts & Tops"]
+        elif slot == "dress":
+            categories = ["dress", "Dresses"]
+        elif categories == ["Skirt"]:
+            categories = ["skirt", "Skirts"]
+        elif categories == ["Shorts"]:
+            categories = ["shorts", "Shorts"]
+        else:
+            categories = ["pants", "Pants"]
     filt = models.Filter(must=[models.FieldCondition(key="category", match=models.MatchAny(any=categories))])
     hits = q.query_points(config.COLLECTION, query=vector, query_filter=filt, limit=300, with_vectors=True).points
     found = []
@@ -96,7 +116,11 @@ def candidates(q, clip, vector, slot, categories, answers, excluded, popularity,
         if str(h.id) in excluded:
             continue
         image = Path(p["image"])
-        # Studio phục vụ ảnh dưới data/img. Payload ngoài tiền tố img/ sẽ bị bỏ qua.
+        # Both catalogs expose photos through the backend's /api/catalog/img/ route.
+        if config.COLLECTION == "all_outfits":
+            if len(image.parts) != 3 or image.parts[:2] != ("all_outfits", "items"):
+                continue
+            image = Path("img") / image.name
         if not image.parts or image.parts[0] != "img":
             continue
         path = (IMAGE_ROOT / Path(*image.parts[1:])).resolve()
