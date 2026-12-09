@@ -4,7 +4,7 @@ server:
 spring:
   sql:
     init:
-      mode: always
+      mode: never
   application:
     name: fashion-backend
   datasource:
@@ -12,7 +12,6 @@ spring:
     username: ${DB_USER:fashion}
     password: ${DB_PASSWORD:fashion_change_me}
   jpa:
-    defer-datasource-initialization: true
     hibernate:
       ddl-auto: validate   # flyway owns the schema; hibernate only checks it
     open-in-view: false

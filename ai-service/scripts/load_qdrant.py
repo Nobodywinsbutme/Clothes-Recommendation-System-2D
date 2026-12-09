@@ -2,7 +2,7 @@
 
 Đặt file này tại: ai-service/scripts/load_qdrant.py
 
-Đọc seed/items.jsonl + seed/vectors.npy (do build_dataset.py tạo ra) và ghi vào
+Đọc items.jsonl + vectors.npy (seed/deepfashion/) (do build_dataset.py tạo ra) và ghi vào
 collection `fashion_items` trong Qdrant. Mọi thành viên chạy bước này sau khi git pull.
 
     python scripts/load_qdrant.py --recreate
@@ -21,7 +21,7 @@ if hasattr(sys.stdout, "reconfigure"):
 def main():
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser(description="Nạp seed/ vào Qdrant")
-    ap.add_argument("--seed-dir", type=Path, default=root / "seed")
+    ap.add_argument("--seed-dir", type=Path, default=root / "seed" / "deepfashion")
     target = ap.add_mutually_exclusive_group()
     target.add_argument("--qdrant-url", default="http://localhost:6333")
     target.add_argument("--cloud", action="store_true", help="dùng QDRANT_URL và QDRANT_API_KEY từ môi trường hoặc .env")

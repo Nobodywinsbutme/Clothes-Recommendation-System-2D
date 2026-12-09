@@ -1,6 +1,6 @@
 """Append the nine distinct collages received after the 68-outfit dataset.
 
-Usage: PYTHONPATH=data/.python-deps python3 ai-service/scripts/append_more_collages.py \
+Usage: python ai-service/scripts/append_more_collages.py \
     --input-dir /path/to/downloaded/webp
 
 All rectangles use the source image's native pixel coordinates. One pair or
@@ -11,17 +11,16 @@ excluded. Existing item order and embeddings are preserved.
 import argparse
 import hashlib
 import json
-import os
 import shutil
-import tempfile
-import zipfile
 from collections import Counter
 from pathlib import Path
+
+from outfit_layout import outfit_build
 
 import numpy as np
 from PIL import Image
 
-from append_user_collages import BASE, DATA, embed, read_jsonl, write_metadata
+from append_user_collages import BASE, embed, read_jsonl, write_metadata
 from build_user_outfits import isolate
 
 
@@ -197,14 +196,7 @@ def main():
         raise ValueError("Orange collage differs from the existing original")
     if duplicates[1].read_bytes() != (input_dir / "-44.webp").read_bytes():
         raise ValueError("The two polka-dot collages differ; review them first")
-    workspace = Path(tempfile.mkdtemp(prefix=".all_outfits_work_", dir=DATA))
-    stage = workspace / "all_outfits"
-    temporary_zip = workspace / "all_outfits.zip"
-    previous = DATA / ".all_outfits_previous"
-    if previous.exists():
-        raise ValueError(f"Unfinished backup: {previous}")
-    try:
-        shutil.copytree(BASE, stage, ignore=shutil.ignore_patterns(".DS_Store"))
+    with outfit_build(append=True) as stage:
         items = read_jsonl(stage / "items.jsonl")
         groups = read_jsonl(stage / "outfits.jsonl")
         old_vectors = np.load(stage / "seed/vectors.npy")
@@ -218,27 +210,8 @@ def main():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["duplicate_sources_skipped"] = ["-17(2).webp", "-44(1).webp"]
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-        with zipfile.ZipFile(temporary_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for path in sorted(stage.rglob("*")):
-                if path.is_file():
-                    archive.write(path, Path("all_outfits") / path.relative_to(stage))
-        with zipfile.ZipFile(temporary_zip) as archive:
-            if archive.testzip():
-                raise ValueError("ZIP integrity check failed")
-        BASE.rename(previous)
-        try:
-            stage.rename(BASE)
-            os.replace(temporary_zip, DATA / "all_outfits.zip")
-        except Exception:
-            if BASE.exists():
-                shutil.rmtree(BASE)
-            previous.rename(BASE)
-            raise
-        shutil.rmtree(previous)
         print(f"Added {len(added)} items from {len(COLLAGES)} unique collages; "
               f"now {len(items)} items in {len(groups)} outfits")
-    finally:
-        shutil.rmtree(workspace, ignore_errors=True)
 
 
 if __name__ == "__main__":

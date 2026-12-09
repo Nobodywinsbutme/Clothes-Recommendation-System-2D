@@ -1,25 +1,22 @@
 """Create one portable catalog from the earlier Pinterest and user outfit sets.
 
 Run from the repository root:
-    PYTHONPATH=data/.python-deps python3 ai-service/scripts/merge_outfit_datasets.py
-The source datasets are only read. The output is data/all_outfits/ and a ZIP.
+    python ai-service/scripts/merge_outfit_datasets.py
+Publishes image assets, catalog seed and a portable archive in their respective directories.
 """
 
 import csv
 import html
 import json
 import shutil
-import zipfile
 from pathlib import Path
 
 import numpy as np
+from outfit_layout import BUILDS, outfit_build
 
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
-OLD = DATA / "pinterest-subset"
-NEW = DATA / "user_outfits"
-DEST = DATA / "all_outfits"
+OLD = BUILDS / "pinterest-subset"
+NEW = BUILDS / "user_outfits"
 
 
 def read_jsonl(path):
@@ -33,7 +30,7 @@ def write_jsonl(path, rows):
 
 
 def copy_image(relative_path, target):
-    source = DATA / relative_path
+    source = BUILDS / relative_path
     if not source.is_file():
         raise FileNotFoundError(source)
     if target.exists():
@@ -41,7 +38,7 @@ def copy_image(relative_path, target):
     shutil.copy2(source, target)
 
 
-def merged_records():
+def merged_records(dest):
     old_items = read_jsonl(OLD / "seed/items.jsonl")
     new_items = read_jsonl(NEW / "seed/items.jsonl")
     old_outfits = read_jsonl(OLD / "seed/outfits.jsonl")
@@ -59,7 +56,7 @@ def merged_records():
         signature = outfit["id"]
         original_source = outfit["image"]
         source_name = f"pinterest_{signature}.jpg"
-        copy_image(original_source, DEST / "source" / source_name)
+        copy_image(original_source, dest / "source" / source_name)
         groups.append({
             "outfit_id": f"pinterest_{signature}",
             "dataset": "pinterest_complete_the_look",
@@ -70,7 +67,7 @@ def merged_records():
     for item in old_items:
         original_name = Path(item["image"]).name
         filename = f"pinterest_{original_name}"
-        copy_image(item["image"], DEST / "items" / filename)
+        copy_image(item["image"], dest / "items" / filename)
         rows.append({
             **item,
             "item_code": Path(filename).stem,
@@ -83,7 +80,7 @@ def merged_records():
         })
     for outfit in new_outfits:
         source_name = outfit["outfit_id"] + ".webp"
-        copy_image(outfit["source_image"], DEST / "source" / source_name)
+        copy_image(outfit["source_image"], dest / "source" / source_name)
         groups.append({
             "outfit_id": outfit["outfit_id"],
             "dataset": "user_collages",
@@ -95,7 +92,7 @@ def merged_records():
                        if group["dataset"] == "user_collages"}
     for item in new_items:
         filename = Path(item["image"]).name
-        copy_image(item["image"], DEST / "items" / filename)
+        copy_image(item["image"], dest / "items" / filename)
         new_group_by_id[item["outfit_id"]]["item_ids"].append(item["id"])
         rows.append({
             **item,
@@ -106,7 +103,7 @@ def merged_records():
     return rows, groups, np.concatenate((old_vec, new_vec), axis=0)
 
 
-def create_gallery(rows, groups):
+def create_gallery(dest, rows, groups):
     by_id = {row["id"]: row for row in rows}
     parts = ['<!doctype html><meta charset="utf-8"><title>All outfits</title>',
              '<style>body{font:15px system-ui;background:#f5f5f4;margin:24px}'
@@ -129,16 +126,14 @@ def create_gallery(rows, groups):
             parts.append(f'<figure><a href="{path}"><img loading="lazy" src="{path}"></a>'
                          f'<figcaption>{code} · {html.escape(item["category"])}</figcaption></figure>')
         parts.append('</div></div></section>')
-    (DEST / "gallery.html").write_text("\n".join(parts), encoding="utf-8")
+    (dest / "gallery.html").write_text("\n".join(parts), encoding="utf-8")
 
 
 def main():
-    if DEST.exists():
-        raise SystemExit(f"Output already exists: {DEST}. Move it aside before rebuilding.")
-    (DEST / "items").mkdir(parents=True)
-    (DEST / "source").mkdir()
-    try:
-        rows, groups, vectors = merged_records()
+    with outfit_build(append=False) as dest:
+        (dest / "items").mkdir()
+        (dest / "source").mkdir()
+        rows, groups, vectors = merged_records(dest)
         if len(rows) != 264 or len(groups) != 49:
             raise ValueError(f"Unexpected merged counts: {len(rows)} items, {len(groups)} outfits")
         ids = [row["id"] for row in rows]
@@ -147,18 +142,18 @@ def main():
             raise ValueError("Merged IDs must be unique")
         if set(ids) != {item_id for group in groups for item_id in group["item_ids"]}:
             raise ValueError("Outfit-to-item relation is incomplete")
-        write_jsonl(DEST / "items.jsonl", rows)
-        write_jsonl(DEST / "outfits.jsonl", groups)
+        write_jsonl(dest / "items.jsonl", rows)
+        write_jsonl(dest / "outfits.jsonl", groups)
         columns = ["id", "item_code", "image", "category", "category_type", "color",
                    "style", "outfit_id", "source_image", "dataset", "source_url",
                    "attributes", "review_note", "bbox_xyxy"]
-        with (DEST / "items.csv").open("w", newline="", encoding="utf-8") as f:
+        with (dest / "items.csv").open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=columns)
             writer.writeheader()
             for row in rows:
                 writer.writerow({k: json.dumps(row[k], ensure_ascii=False) if isinstance(row.get(k), (list, dict))
                                  else row.get(k, "") for k in columns})
-        seed = DEST / "seed"
+        seed = dest / "seed"
         seed.mkdir()
         write_jsonl(seed / "items.jsonl", rows)
         write_jsonl(seed / "outfits.jsonl", groups)
@@ -168,8 +163,8 @@ def main():
                                                    "vector_dim": int(vectors.shape[1]),
                                                    "datasets": ["pinterest_complete_the_look", "user_collages"]},
                                                   indent=2), encoding="utf-8")
-        create_gallery(rows, groups)
-        (DEST / "README.md").write_text(
+        create_gallery(dest, rows, groups)
+        (dest / "README.md").write_text(
             "# All outfits\n\n49 outfits / 264 items from `pinterest-subset` and `user_outfits`. "
             "Open `gallery.html` to review. `items.csv` or `items.jsonl` is the single catalog; "
             "`outfits.jsonl` groups items by outfit. Paths in metadata are relative to the "
@@ -179,17 +174,7 @@ def main():
             "need visual inspection. `seed/` contains the aligned 264×512 CLIP vectors "
             "and numeric IDs for Qdrant; import into a distinct collection.\n",
             encoding="utf-8")
-        archive = DATA / "all_outfits.zip"
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED,
-                             compresslevel=6) as z:
-            for path in sorted(DEST.rglob("*")):
-                if path.is_file():
-                    z.write(path, path.relative_to(DATA))
-        print(f"Merged {len(groups)} outfits and {len(rows)} items into {DEST}")
-        print(f"Archive: {archive}")
-    except Exception:
-        shutil.rmtree(DEST)
-        raise
+    print(f"Merged {len(groups)} outfits and {len(rows)} items into data/all_outfits and seed/all_outfits")
 
 
 if __name__ == "__main__":

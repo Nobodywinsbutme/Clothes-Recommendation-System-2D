@@ -9,12 +9,11 @@ import csv
 import hashlib
 import html
 import json
-import os
 import shutil
-import tempfile
-import zipfile
 from collections import Counter
 from pathlib import Path
+
+from outfit_layout import outfit_build
 
 import numpy as np
 from PIL import Image
@@ -308,7 +307,7 @@ def embed(stage, records):
     import open_clip
 
     model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-B-32", pretrained="openai", cache_dir=str(DATA / ".cache/clip"))
+        "ViT-B-32", pretrained="openai")
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = model.to(device).eval()
     chunks = []
@@ -383,7 +382,10 @@ def write_metadata(stage, items, groups, vectors):
     write_jsonl(seed / "items.jsonl", items)
     write_jsonl(seed / "outfits.jsonl", groups)
     np.save(seed / "vectors.npy", vectors)
-    (seed / "meta.json").write_text(json.dumps({
+    meta_path = seed / "meta.json"
+    metadata = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+    meta_path.write_text(json.dumps({
+        **metadata,
         "model": "ViT-B-32/openai", "items": len(items), "outfits": len(groups),
         "vector_dim": 512, "datasets": ["pinterest_complete_the_look", "user_collages"],
         "duplicate_source_skipped": "-17(1).webp",
@@ -415,18 +417,12 @@ def main():
         earlier = BASE / "source/outfit_016.webp"
         if not duplicate.is_file() or hashlib.sha256(duplicate.read_bytes()).digest() != hashlib.sha256(earlier.read_bytes()).digest():
             raise ValueError("The supplied -17(1).webp differs from the existing outfit; review first")
-    workspace = Path(tempfile.mkdtemp(prefix=".all_outfits_work_", dir=DATA))
-    stage = workspace / "all_outfits"
-    temporary_zip = workspace / "all_outfits.zip"
-    previous = DATA / ".all_outfits_previous"
-    if previous.exists():
-        raise ValueError(f"Move this unfinished backup before continuing: {previous}")
-    try:
-        shutil.copytree(BASE, stage, ignore=shutil.ignore_patterns(".DS_Store"))
+    with outfit_build(append=True) as stage:
         items = read_jsonl(stage / "items.jsonl")
         groups = read_jsonl(stage / "outfits.jsonl")
         old_vectors = np.load(stage / "seed/vectors.npy")
         if args.refresh:
+            existing = {item["id"]: vector for item, vector in zip(items, old_vectors, strict=True)}
             rejected = {item["id"] for item in items if item.get("item_code") == "socks_009"
                         and item["outfit_id"] == "outfit_035"}
             for item in items:
@@ -436,36 +432,15 @@ def main():
             for group in groups:
                 group["item_ids"] = [id for id in group["item_ids"] if id not in rejected]
             added = refresh_items(stage, items, groups)
-            if len(added) != len(items) - 264:
-                raise ValueError("Unexpected December batch size or ordering")
-            vectors = np.concatenate((old_vectors[:264], embed(stage, added)), axis=0)
+            existing.update((item["id"], vector) for item, vector in zip(added, embed(stage, added), strict=True))
+            vectors = np.stack([existing[item["id"]] for item in items])
         else:
             added = add_items(stage, input_dir, items, groups)
             vectors = np.concatenate((old_vectors, embed(stage, added)), axis=0)
             items.extend(added)
         write_metadata(stage, items, groups, vectors)
-        with zipfile.ZipFile(temporary_zip, "w", compression=zipfile.ZIP_DEFLATED,
-                             compresslevel=6) as z:
-            for path in sorted(stage.rglob("*")):
-                if path.is_file():
-                    z.write(path, Path("all_outfits") / path.relative_to(stage))
-        with zipfile.ZipFile(temporary_zip) as z:
-            if z.testzip():
-                raise ValueError("Archive integrity check failed")
-        BASE.rename(previous)
-        try:
-            stage.rename(BASE)
-            os.replace(temporary_zip, DATA / "all_outfits.zip")
-        except Exception:
-            if BASE.exists():
-                shutil.rmtree(BASE)
-            previous.rename(BASE)
-            raise
-        shutil.rmtree(previous)
         print(f"{'Refreshed' if args.refresh else 'Added'} {len(added)} items from {len(BOXES)} unique collages; "
               f"now {len(items)} items in {len(groups)} outfits")
-    finally:
-        shutil.rmtree(workspace, ignore_errors=True)
 
 
 if __name__ == "__main__":

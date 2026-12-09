@@ -158,9 +158,9 @@ def load_crop(task):
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    ap = argparse.ArgumentParser(description="Tạo seed/items.jsonl + seed/vectors.npy từ DeepFashion")
+    ap = argparse.ArgumentParser(description="Tạo items.jsonl + vectors.npy (seed/deepfashion/) từ DeepFashion")
     ap.add_argument("--data-dir", type=Path, default=root / "data")
-    ap.add_argument("--out-dir", type=Path, default=root / "seed")
+    ap.add_argument("--out-dir", type=Path, default=root / "seed" / "deepfashion")
     ap.add_argument("--limit", type=int, default=20000, help="số ảnh (0 = tất cả)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--batch-size", type=int, default=64)

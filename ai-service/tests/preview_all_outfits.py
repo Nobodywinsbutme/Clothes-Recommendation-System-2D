@@ -56,7 +56,7 @@ class PreviewCatalog:
 
 
 def main():
-    seed = ROOT / "data/all_outfits/seed"
+    seed = ROOT / "seed/all_outfits"
     items = [json.loads(s) for s in (seed / "items.jsonl").read_text(encoding="utf8").splitlines()]
     vectors = np.load(seed / "vectors.npy")
     client = QdrantClient(":memory:")

@@ -5,6 +5,7 @@ the actual source resolution. Run from anywhere with Python and Pillow:
     python3 ai-service/scripts/build_user_outfits.py
 """
 
+import shutil
 import argparse
 import csv
 import hashlib
@@ -18,7 +19,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = ROOT / "data" / "user_outfits"
+BASE = ROOT / "experiments/dataset-builds/user_outfits"
 SOURCE = BASE / "source"
 ITEMS = BASE / "items"
 
@@ -258,11 +259,14 @@ def isolate(image, background, category, color):
 
 def build():
     ITEMS.mkdir(parents=True, exist_ok=True)
+    SOURCE.mkdir(exist_ok=True)
     counts = Counter()
     records = []
     outfits = []
     for number in range(2, 21):
-        source = SOURCE / f"-{number}.webp"
+        name = f"-{number}.webp"
+        source = SOURCE / name
+        shutil.copy2(ROOT / "data/user_outfits/source" / name, source)
         if not source.is_file():
             raise FileNotFoundError(source)
         with Image.open(source) as original:
@@ -340,7 +344,7 @@ def embed():
     seed = BASE / "seed"
     seed.mkdir(exist_ok=True)
     model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-B-32", pretrained="openai", cache_dir=str(ROOT / "data/.cache/clip"))
+        "ViT-B-32", pretrained="openai")
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = model.to(device).eval()
     chunks = []
@@ -348,7 +352,7 @@ def embed():
         for start in range(0, len(records), 16):
             images = []
             for row in records[start:start + 16]:
-                with Image.open(ROOT / "data" / row["image"]) as crop:
+                with Image.open(BASE.parent / row["image"]) as crop:
                     background = Image.new("RGB", crop.size, "white")
                     background.paste(crop, mask=crop.getchannel("A"))
                     images.append(preprocess(background))

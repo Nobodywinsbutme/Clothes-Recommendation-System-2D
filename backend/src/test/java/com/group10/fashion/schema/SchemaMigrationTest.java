@@ -9,6 +9,8 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import java.util.List;
 
@@ -21,17 +23,17 @@ class SchemaMigrationTest extends IntegrationTestBase {
     JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("AC-1: empty database gets users, outfit_history and migration version 1")
-    void ac1_emptyDatabaseIsMigratedToVersion1() {
+    @DisplayName("An empty database gets the account and Studio schemas")
+    void emptyDatabaseIsMigratedToVersion2() {
         List<String> tables = jdbc.queryForList(
             "select table_name from information_schema.tables where table_schema = database()",
             String.class);
-        assertThat(tables).contains("users", "outfit_history");
+        assertThat(tables).contains("users", "outfit_history", "studio_looks", "studio_loves",
+                "studio_replacements", "studio_impressions");
 
-        Integer v1 = jdbc.queryForObject(
-            "select count(*) from flyway_schema_history where version = '1' and success = 1",
-            Integer.class);
-        assertThat(v1).isEqualTo(1);
+        assertThat(jdbc.queryForList(
+                "select version from flyway_schema_history where success = 1 order by installed_rank",
+                String.class)).containsExactly("1", "2");
     }
 
     @Test
@@ -74,6 +76,34 @@ class SchemaMigrationTest extends IntegrationTestBase {
             "select count(*) from information_schema.tables where table_schema = ? and table_name = 'outfit_history'",
             Integer.class, db);
         assertThat(outfitTables).isZero();
+    }
+
+    @Test
+    void legacyStudioKeepsItsRowsAndReceivesMissingTablesAfterExplicitBaseline() {
+        String db = "legacy_studio";
+        rootJdbc(MYSQL.getJdbcUrl()).execute("create database " + db);
+        String url = MYSQL.getJdbcUrl().replace("/" + MYSQL.getDatabaseName(), "/" + db);
+        var source = new DriverManagerDataSource(url, "root", MYSQL.getPassword());
+        var old = new JdbcTemplate(source);
+        new ResourceDatabasePopulator(
+                new ClassPathResource("db/migration/V1__init_schema.sql"),
+                new ClassPathResource("db/migration/V2__studio_tables.sql")).execute(source);
+        old.execute("drop table studio_impressions, studio_replacements");
+        old.update("insert into users(id,email,password_hash,display_name,created_at) values(1,'test@example.invalid','test','Test',now())");
+        old.update("insert into outfit_history(user_id,title,item_ids,created_at) values(1,'Old look','12',now())");
+        old.update("insert into studio_looks(id,owner_id,title,items,answers,feedback,pair_key) values('look',1,'Saved','[]','{}','{}','12')");
+        old.update("insert into studio_loves(user_id,look_key) values(1,'look')");
+
+        assertThatThrownBy(() -> startApp(url, "root", MYSQL.getPassword()).close())
+                .hasStackTraceContaining("non-empty schema");
+        try (var upgraded = startApp(url, "root", MYSQL.getPassword(), "--spring.flyway.baseline-on-migrate=true")) {
+            assertThat(upgraded.isActive()).isTrue();
+            assertThat(old.queryForList("select type from flyway_schema_history order by installed_rank", String.class))
+                    .containsExactly("BASELINE", "SQL");
+            assertThat(old.queryForObject("select count(*) from studio_impressions", Integer.class)).isZero();
+            assertThat(old.queryForObject("select count(*) from studio_replacements", Integer.class)).isZero();
+            assertThat(old.queryForObject("select count(*) from studio_loves l join studio_looks s on l.look_key=s.id join users u on u.id=s.owner_id join outfit_history h on h.user_id=u.id where h.title='Old look' and s.title='Saved'", Integer.class)).isOne();
+        }
     }
 
     private ConfigurableApplicationContext startApp(String url, String user, String password, String... extraArgs) {

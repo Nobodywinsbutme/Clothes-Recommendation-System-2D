@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data/raw/pinterest-complete-the-look/datasets/raw_test.tsv"
-DEST = ROOT / "data/pinterest-subset"
+DEST = ROOT / "experiments/dataset-builds/pinterest-subset"
 
 
 def read_outfits(path, limit):
@@ -127,7 +127,7 @@ def embed(records, dest, device, batch_size):
     if device == "auto":
         device = "mps" if torch.backends.mps.is_available() else "cpu"
     model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-B-32", pretrained="openai", cache_dir=str(ROOT / "data/.cache/clip")
+        "ViT-B-32", pretrained="openai"
     )
     model = model.to(device).eval()
     tokenizer = open_clip.get_tokenizer("ViT-B-32")
@@ -139,7 +139,7 @@ def embed(records, dest, device, batch_size):
         chunks = []
         for start in range(0, len(records), batch_size):
             batch = records[start:start + batch_size]
-            images = [Image.open(ROOT / "data" / rec["image"]).convert("RGB") for rec in batch]
+            images = [Image.open(dest / "img" / Path(rec["image"]).name).convert("RGB") for rec in batch]
             tensor = torch.stack([preprocess(im) for im in images]).to(device)
             vectors = torch.nn.functional.normalize(model.encode_image(tensor).float(), dim=-1)
             chosen = (vectors @ color_vectors.T).argmax(dim=1).tolist()

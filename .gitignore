@@ -6,7 +6,6 @@
 # data (DeepFashion is large, do not commit)
 data/*
 !data/README.md
-!data/all_outfits/
 # java
 backend/target/
 *.class
@@ -26,6 +25,3 @@ ai-service/checkpoints/
 Thumbs.db
 # Excel temporary lock files
 ~$*.xlsx
-
-# Personal reading guide
-/docs/recommendation-local.html
