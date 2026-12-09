@@ -1,47 +1,55 @@
-# Dữ liệu cho Fashion Suggest
+# Fashion Suggest datasets
 
-Git theo dõi hướng dẫn này và hai bộ seed trong thư mục `seed/` ở gốc repo. Ảnh, nhãn nguồn và CSV trong `data/` nằm trên máy của từng thành viên. Khi clone mới, có thể nạp Qdrant ngay từ seed. Để Studio hiển thị ảnh và để script xử lý ảnh chạy được, cần chuẩn bị thêm các file bên dưới.
+The repository includes two catalog seeds with the metadata and image vectors needed to populate Qdrant. To display garments in Studio or rebuild a seed, you also need the corresponding photos on your machine. Git tracks this guide in `data/` and ignores the local images, source annotations and CSV files.
 
-| Vị trí từ gốc repo | Nội dung |
+## Directory layout
+
+| Path from the repository root | Contents |
 |---|---|
-| `data/img/` | Ảnh DeepFashion. Giữ nguyên đường dẫn `img/<thư mục>/<ảnh>.jpg` trong metadata. AI service và backend cùng đọc cây ảnh này. |
-| `data/Category and Attribute Prediction Benchmark/Anno_coarse/` | Nhãn category, attribute và bounding box để tạo lại seed DeepFashion. |
-| `data/all_outfits/source/` | 77 ảnh collage nguồn. |
-| `data/all_outfits/items/` | 418 ảnh từng món. Các giá trị `image` trong seed được tính tương đối từ `data/`. |
-| `data/all_outfits/items.csv` | Danh mục để đọc, đối chiếu ID món với outfit và ảnh. |
-| `seed/deepfashion/` | 20.000 dòng `items.jsonl`, ma trận `vectors.npy` và `meta.json`. |
-| `seed/all_outfits/` | 418 dòng `items.jsonl`, 77 nhóm trong `outfits.jsonl`, `vectors.npy` và `meta.json`. |
-| `experiments/` | Gallery, báo cáo thử gợi ý và tài liệu cá nhân. Các batch tạo lại dùng `experiments/dataset-builds/` làm thư mục trung gian. |
+| `data/img/` | DeepFashion photos used by the AI service and backend. Preserve the `img/<folder>/<photo>.jpg` paths recorded in the catalog. |
+| `data/Category and Attribute Prediction Benchmark/Anno_coarse/` | Category, attribute and bounding-box annotations for rebuilding the DeepFashion seed. |
+| `data/all_outfits/source/` | 77 original outfit collages. |
+| `data/all_outfits/items/` | 418 individual garment and accessory photos. The seed's `image` paths are relative to `data/`. |
+| `data/all_outfits/items.csv` | A catalog for looking up an item ID, its outfit and its photo. |
+| `seed/deepfashion/` | 20,000 records in `items.jsonl`, their embeddings in `vectors.npy` and dataset metadata in `meta.json`. |
+| `seed/all_outfits/` | 418 records in `items.jsonl`, 77 groups in `outfits.jsonl`, their embeddings in `vectors.npy` and dataset metadata in `meta.json`. |
+| `experiments/` | Local galleries, recommendation previews and working notes. Rebuild scripts use `experiments/dataset-builds/` for intermediate files. |
 
-## Chuẩn bị ảnh
+## Prepare the photos
 
-Chép DeepFashion từ bộ dữ liệu nhóm đang dùng. Đối với bộ 77 outfit, có thể lấy riêng ảnh và CSV từ commit của nhóm trên **checkout mới** bằng lệnh dưới đây. Chạy ở gốc repo khi chưa có bản dữ liệu cục bộ cần giữ:
+For the main Studio catalog, copy the team's DeepFashion image tree into `data/img/`. For the separate 77-outfit dataset, you can recover the photos and CSV from project history. On a fresh checkout, run this command from the repository root:
 
 ```powershell
 git restore --source=b8ff1c9 --worktree -- data/all_outfits/items data/all_outfits/source data/all_outfits/items.csv
 ```
 
-Lệnh chỉ đưa các file về working tree; quy tắc Git ignore vẫn áp dụng. Thành viên có thay đổi local trong các thư mục này nên sao lưu trước khi cập nhật nhánh, vì Git từng theo dõi các file ảnh.
+This restores the files to your working tree. They remain ignored by Git. If you have edited these files locally, back them up before running the command or updating an older checkout where Git still tracks them.
 
-## Nạp seed vào Qdrant
+## Load a seed into Qdrant
 
-Chạy từ gốc repo trong môi trường Python của AI service. Mỗi dòng metadata khớp với một hàng vector 512 chiều theo cùng thứ tự. Chọn đúng collection để hai catalog độc lập:
+Run the command for the catalog you want from the repository root, using the AI service's Python environment. Each line of item metadata corresponds to the same row in the 512-dimensional vector matrix. Use a separate collection for each catalog.
 
 ```powershell
 python ai-service/scripts/load_qdrant.py --seed-dir seed/deepfashion --collection fashion_items
 python ai-service/scripts/load_qdrant.py --seed-dir seed/all_outfits --collection all_outfits
 ```
 
-Muốn nạp lên Cloud, thêm `--cloud` và đặt `QDRANT_URL`, `QDRANT_API_KEY` trong `.env` riêng. Loader upsert theo ID. Studio hiện dùng quy ước nhãn và đường dẫn của DeepFashion. Bài test với 418 món có bước ánh xạ riêng:
+For Qdrant Cloud, add `--cloud` and set `QDRANT_URL` and `QDRANT_API_KEY` in your private `.env`. The loader inserts or updates points by item ID.
+
+Studio uses DeepFashion's category labels and photo paths. To preview recommendations from the 418-item catalog, run the test that maps its labels and paths, then open `experiments/all_outfits_preview.html`.
 
 ```powershell
 python ai-service/tests/preview_all_outfits.py
 ```
 
-Mở `experiments/all_outfits_preview.html` để xem kết quả.
+## Rebuild the datasets
 
-## Tạo lại dữ liệu
+**DeepFashion.** Check the annotations and photo paths from the repository root with `python ai-service/scripts/build_dataset.py --dry-run --limit 2000`. A full embedding run writes its output to `seed/deepfashion/` by default.
 
-- **DeepFashion.** Kiểm tra nhãn và ảnh bằng `python ai-service/scripts/build_dataset.py --dry-run --limit 2000`. Khi chạy tạo vector, đầu ra mặc định là `seed/deepfashion/`.
-- **Bộ outfit.** Nếu đã có seed và ảnh, có thể dùng trực tiếp. Để tái tạo các batch lịch sử, `build_pinterest_dataset.py --embed` đọc `data/raw/pinterest-complete-the-look/datasets/raw_test.tsv`; `build_user_outfits.py --embed` cần 19 ảnh gốc `data/user_outfits/source/-2.webp` đến `-20.webp`. Hai script tạo sản phẩm trung gian trong `experiments/dataset-builds/`. Chạy các script này từ `ai-service/scripts/` hoặc chỉ rõ đường dẫn script từ gốc repo.
-- `merge_outfit_datasets.py` tạo bản đầu 49 outfit trên một cây đầu ra trống. Hai script `append_user_collages.py` và `append_more_collages.py` nhận ảnh các đợt sau qua `--input-dir`. Khi một batch hoàn tất, ảnh và CSV đi vào `data/all_outfits/`, seed vào `seed/all_outfits/`, gallery và ZIP vào `experiments/all_outfits/`. ZIP giữ cấu trúc portable để mở sau khi giải nén.
+**Outfit collages.** If you already have the seed and photos, you can use them directly. To reproduce the original batches, run the following scripts from `ai-service/scripts/`, or use their full relative paths from the repository root.
+
+1. Run `build_pinterest_dataset.py --embed` with the source file at `data/raw/pinterest-complete-the-look/datasets/raw_test.tsv`. Run `build_user_outfits.py --embed` with the 19 original photos named `-2.webp` through `-20.webp` under `data/user_outfits/source/`. Both scripts write intermediate files to `experiments/dataset-builds/`.
+2. Run `merge_outfit_datasets.py` with empty output locations to create the initial 49-outfit catalog.
+3. Run `append_user_collages.py` and then `append_more_collages.py`, passing the corresponding batch of source photos with `--input-dir`.
+
+Each completed batch places photos and the CSV in `data/all_outfits/`, the seed in `seed/all_outfits/`, and the gallery and ZIP archive in `experiments/all_outfits/`. The archive preserves the relative photo paths so the gallery also works after extraction.
