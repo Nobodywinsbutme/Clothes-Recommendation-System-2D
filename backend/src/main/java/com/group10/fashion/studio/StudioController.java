@@ -5,6 +5,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
@@ -67,8 +69,11 @@ public class StudioController {
                                List<LookItemResponse> items, Instant createdAt,
                                boolean mine, boolean saved, boolean shared, int likes) {}
 
-    /** liked và sampleCounts để trống cho tới khi có tính năng like (005) */
+    /** liked: id look và look mẫu người xem đang tim; sampleCounts: chỉ các look mẫu có ít nhất một tim */
     public record BoardResponse(List<LookResponse> looks, List<String> liked, Map<String, Integer> sampleCounts) {}
+
+    // Boolean (không phải boolean) để thiếu "liked" hoặc "liked": null thành lỗi 400, không ngầm hiểu là false
+    public record LoveRequest(@NotNull(message = "Không được để trống") Boolean liked) {}
 
     private final StudioService studio;
 
@@ -98,6 +103,19 @@ public class StudioController {
     public Map<String, Boolean> share(Authentication auth, @PathVariable String id) {
         studio.share(auth.getName(), id);
         return Map.of("shared", true);
+    }
+
+    @PutMapping("/{id}/love")
+    public Map<String, Boolean> love(Authentication auth, @PathVariable String id,
+                                     @Valid @RequestBody LoveRequest request) {
+        studio.love(auth.getName(), id, request.liked());
+        return Map.of("liked", request.liked());
+    }
+
+    @PutMapping("/{id}/impression")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void impression(Authentication auth, @PathVariable String id) {
+        studio.impression(auth.getName(), id);
     }
 
     // Frontend cũ gọi endpoint này trước khi tải board. Không nhập gì cả, chỉ trả lời thật

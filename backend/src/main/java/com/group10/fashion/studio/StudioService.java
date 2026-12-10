@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,16 +41,22 @@ public class StudioService {
 
     static final String SAVE_FIRST = "Hãy lưu outfit trước khi chia sẻ.";
 
+    // 7 look mẫu cố định của frontend (frontend/lib/outfits.ts), không có trong bảng looks
+    private static final Pattern SAMPLE = Pattern.compile("look-[1-7]");
+
     private final LookRepository looks;
+    private final LikeRepository likes;
     private final CatalogItemRepository catalog;
     private final UserRepository users;
     private final AiOutfitClient ai;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
 
-    public StudioService(LookRepository looks, CatalogItemRepository catalog, UserRepository users,
-                         AiOutfitClient ai, PlatformTransactionManager txManager, ObjectMapper json) {
+    public StudioService(LookRepository looks, LikeRepository likes, CatalogItemRepository catalog,
+                         UserRepository users, AiOutfitClient ai, PlatformTransactionManager txManager,
+                         ObjectMapper json) {
         this.looks = looks;
+        this.likes = likes;
         this.catalog = catalog;
         this.users = users;
         this.ai = ai;
@@ -82,7 +89,7 @@ public class StudioService {
         aiRequest.put("previous", previous);
         aiRequest.put("priorPairs", priorPairs);
         aiRequest.put("preferences", preferences(user.getId()));
-        aiRequest.put("popularity", Map.of()); // điểm phổ biến sẽ có ở 005
+        aiRequest.put("popularity", likes.popularity());
 
         // 2. Gọi ai-service, lúc này không giữ transaction nào (có thể chờ tới 60 giây).
         JsonNode answer = ai.outfits(aiRequest);
@@ -189,6 +196,39 @@ public class StudioService {
         }
     }
 
+    /** tim hoặc bỏ tim; được tim look của mình, look đã chia sẻ và 7 look mẫu */
+    public void love(String email, String lookId, boolean liked) {
+        User user = currentUser(email);
+        if (SAMPLE.matcher(lookId).matches()) {
+            if (liked) {
+                likes.loveSample(user.getId(), lookId, now());
+            } else {
+                likes.unloveSample(user.getId(), lookId);
+            }
+            return;
+        }
+        requireVisible(lookId, user);
+        if (liked) {
+            likes.loveLook(user.getId(), lookId, now());
+        } else {
+            likes.unloveLook(user.getId(), lookId);
+        }
+    }
+
+    /** ghi một lần việc người này đã thấy look; dùng cho độ phổ biến */
+    public void impression(String email, String lookId) {
+        User user = currentUser(email);
+        requireVisible(lookId, user);
+        likes.impression(user.getId(), lookId, now());
+    }
+
+    // look của người khác chưa chia sẻ thì trả lời như không tồn tại
+    private void requireVisible(String lookId, User user) {
+        if (!looks.visibleTo(lookId, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
 
     public BoardResponse board(String email) {
         Long viewerId = email == null ? null : users.findByEmail(email).map(User::getId).orElse(null);
@@ -202,9 +242,10 @@ public class StudioService {
             List<ItemRef> refs = refsByLook.getOrDefault(row.id(), List.of());
             String description = row.description() != null ? row.description() : generatedDescription(refs, items);
             out.add(new LookResponse(row.id(), row.title(), description, row.author(), itemResponses(refs, items),
-                row.createdAt(), viewerId != null && viewerId == row.ownerId(), row.saved(), row.shared(), 0));
+                row.createdAt(), viewerId != null && viewerId == row.ownerId(), row.saved(), row.shared(), row.likes()));
         }
-        return new BoardResponse(out, List.of(), Map.of());
+        List<String> liked = viewerId == null ? List.of() : likes.liked(viewerId);
+        return new BoardResponse(out, liked, likes.sampleCounts());
     }
 
 

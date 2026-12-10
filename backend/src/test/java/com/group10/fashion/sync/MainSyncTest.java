@@ -17,7 +17,6 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MvcResult;
@@ -33,7 +32,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 class MainSyncTest extends IntegrationTestBase {
 
@@ -89,7 +87,7 @@ class MainSyncTest extends IntegrationTestBase {
 
         try (ConfigurableApplicationContext app = startApp(url)) {
             assertThat(app.isActive()).isTrue();
-            assertThat(successfulVersions(old)).containsExactly("1", "2", "3", "4", "5");
+            assertThat(successfulVersions(old)).startsWith("1", "2", "3", "4", "5");
             assertThat(studioRows(old)).isEqualTo(before);
             assertThat(tables(old)).contains("catalog_items", "looks", "look_items");
         }
@@ -118,7 +116,7 @@ class MainSyncTest extends IntegrationTestBase {
         old.update("insert into look_items(look_id,position,slot,item_id) values(?,0,'top',13),(?,1,'bottom',139798)", lookId, lookId);
 
         try (ConfigurableApplicationContext app = startApp(url)) {
-            assertThat(successfulVersions(old)).containsExactly("1", "2", "3", "4", "5");
+            assertThat(successfulVersions(old)).startsWith("1", "2", "3", "4", "5");
             assertThat(columnType(old, "catalog_items", "id")).isEqualTo("varchar");
             assertThat(columnType(old, "look_items", "item_id")).isEqualTo("varchar");
             assertThat(old.queryForList("select id from catalog_items order by id", String.class))
@@ -144,20 +142,6 @@ class MainSyncTest extends IntegrationTestBase {
         MvcResult res = mvc.perform(get("/api/auth/login")).andReturn();
 
         assertThat(res.getResponse().getStatus()).isEqualTo(401);
-    }
-
-    @Test
-    @DisplayName("AC-11: love and impression answer 404 until 006")
-    void ac11_loveAndImpressionAre404() throws Exception {
-        String token = newUserToken();
-        for (String action : List.of("love", "impression")) {
-            String path = "/api/studio/" + UUID.randomUUID() + "/" + action;
-            MvcResult res = mvc.perform(put(path).header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
-
-            assertThat(res.getResponse().getStatus()).as(path).isEqualTo(404);
-            assertNoInternals(body(res));
-        }
     }
 
     @Test

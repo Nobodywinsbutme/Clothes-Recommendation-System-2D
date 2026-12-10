@@ -31,7 +31,7 @@ public class LookRepository {
 
     /** một dòng trên board */
     public record BoardRow(String id, long ownerId, String author, String title, String description,
-                           Instant createdAt, boolean saved, boolean shared) {}
+                           Instant createdAt, boolean saved, boolean shared, int likes) {}
 
     public record NewLook(String id, long ownerId, String title, String answers, String feedback,
                           String replacesId, boolean lasting, Instant createdAt, List<ItemRef> items) {}
@@ -125,15 +125,29 @@ public class LookRepository {
             Timestamp.from(now), id, ownerId);
     }
 
-    /** look đã chia sẻ của mọi người + look đã lưu của người xem; viewerId null = chưa đăng nhập */
+    /**
+     * look đã chia sẻ của mọi người + look của người xem đã lưu hoặc đã tim (mục "Loved");
+     * viewerId null = chưa đăng nhập. Tim không đổi thứ tự, frontend tự xếp "Most loved".
+     */
     public List<BoardRow> board(Long viewerId) {
         return jdbc.query("""
             select l.id, l.owner_id, u.display_name, l.title, l.description, l.created_at,
-                   l.saved_at is not null as saved, l.shared_at is not null as shared
+                   l.saved_at is not null as saved, l.shared_at is not null as shared,
+                   (select count(*) from look_likes k where k.look_id = l.id) as likes
             from looks l join users u on u.id = l.owner_id
-            where l.shared_at is not null or (l.owner_id = ? and l.saved_at is not null)
+            where l.shared_at is not null
+               or (l.owner_id = ? and (l.saved_at is not null
+                   or exists (select 1 from look_likes k where k.look_id = l.id and k.user_id = ?)))
             order by coalesce(l.shared_at, l.saved_at, l.created_at) desc, l.id""",
-            this::boardRow, viewerId);
+            this::boardRow, viewerId, viewerId);
+    }
+
+    /** look của chính người này hoặc đã chia sẻ: được tim và được ghi lượt xem */
+    public boolean visibleTo(String id, long userId) {
+        Integer n = jdbc.queryForObject(
+            "select count(*) from looks where id = ? and (owner_id = ? or shared_at is not null)",
+            Integer.class, id, userId);
+        return n != null && n > 0;
     }
 
     private BoardRow boardRow(ResultSet rs, int row) throws SQLException {
@@ -145,6 +159,7 @@ public class LookRepository {
             rs.getString("description"),
             rs.getTimestamp("created_at").toInstant(),
             rs.getBoolean("saved"),
-            rs.getBoolean("shared"));
+            rs.getBoolean("shared"),
+            rs.getInt("likes"));
     }
 }
