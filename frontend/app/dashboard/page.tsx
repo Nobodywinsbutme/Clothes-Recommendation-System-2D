@@ -57,10 +57,6 @@ export default function Dashboard() {
               <span>Explore the outfits</span>
             </Link>
           </div>
-          <p className="local-note">
-            {isDemo ? "Demo studio" : "Style studio"} · Sample recommendations
-            and your wardrobe are saved in this browser.
-          </p>
         </main>
       </AuthGate>
     </SiteShell>

@@ -2,6 +2,9 @@ server:
   port: 8080
 
 spring:
+  sql:
+    init:
+      mode: never
   application:
     name: fashion-backend
   datasource:
@@ -26,7 +29,7 @@ app:
     suggest-timeout: ${AI_SUGGEST_TIMEOUT:60s}
   catalog:
     # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
-    seed-file: ${CATALOG_SEED_FILE:../seed/items.jsonl}
+    seed-file: ${CATALOG_SEED_FILE:../seed/deepfashion/items.jsonl}
     image-dir: ${CATALOG_IMAGE_DIR:../data/img}
 
 management:

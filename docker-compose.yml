@@ -39,6 +39,9 @@ services:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-fashion_items}
+      CATALOG_IMAGE_DIR: /catalog/img
+    volumes:
+      - ./data/all_outfits/items:/catalog/img:ro
     ports:
       - "8000:8000"
     depends_on:
@@ -53,9 +56,12 @@ services:
       DB_USER: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
       AI_SERVICE_URL: http://ai-service:8000
+      CATALOG_IMAGE_DIR: /catalog/img
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
-      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    volumes:
+      - ./data/all_outfits/items:/catalog/img:ro
     ports:
       - "8080:8080"
     depends_on:

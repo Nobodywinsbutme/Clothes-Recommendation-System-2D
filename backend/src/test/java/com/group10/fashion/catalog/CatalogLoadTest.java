@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CatalogLoadTest extends IntegrationTestBase {
 
     // surefire runs from backend/, same as `mvnw spring-boot:run`
-    static final Path SEED = Path.of("../seed/items.jsonl");
+    static final Path SEED = Path.of("../seed/deepfashion/items.jsonl");
 
     @Autowired
     CatalogLoader loader;

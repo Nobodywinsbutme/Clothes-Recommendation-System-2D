@@ -19,24 +19,30 @@ Question wording follows the live [Clothing Dislike questionnaire](https://docs.
 - “Not quite” opens one primary dislike reason, then only its matching questions: top style, bottom/dress style, color, pattern, material/surface, overall combination or occasion mismatch.
 - Top questions branch into category, fit, sleeve or crop; bottom questions branch into category and optional skirt length. Color selection supports the 12 audited catalog color names. Material offers denim, cotton and knit texture.
 - The current look stays visible. Back preserves the path; changing an answer clears dependent feedback answers. Scope and item-to-keep conflicts are rejected.
-- Review shows the proposed changes before Apply. Cancel leaves the outfit and confirmed feedback unchanged. Apply is protected against duplicate clicks and stores the request in the current session draft. Long-term learning is not enabled.
+- Review shows the change before Apply. FastAPI retrieves new candidates from Qdrant and preserves the ID of a locked garment. Cancel returns to the current outfit.
 
-## Integration limits
+## Running the complete demo
 
-Recommendations currently rank seven static outfit collages. They have no catalog garment IDs or verified per-item category, color, fit, pattern, material or avoid evidence. Sample ranking uses approximate style/occasion/fit/palette aliases; it is not catalog filtering or AI inference.
+From the repository root, configure the MySQL variables, JWT secret, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` in the ignored `.env`. Place DeepFashion photos under `data/img` using the paths from the indexed payloads. CLIP needs its ViT-B-32/openai weights on first use.
 
-The garment replacement API and `items.jsonl` are not present in this checkout. Consequently Apply records a confirmed change request and reports that no verified replacement is available, retaining the original outfit. It does not fabricate item preservation, recolor an image or treat the whole outfit as disliked. Catalog answer choices describe the audited questionnaire vocabulary; runtime candidate counts are unavailable. Unknown tags do not satisfy an avoid: generation stops with an explanation when explicit avoids require verification. A requested dress also reports no match because the supplied collages contain separate pieces.
+```sh
+docker compose --profile full up -d --build
+```
 
-The question builder supports a future dress context, including dress length and hiding absent tops; current collage feedback uses the separates context. Add real item/slot metadata and candidate availability before enabling garment replacement. Backend authentication contracts remain unchanged.
+Open http://localhost:3000/register. Create a look, choose **Love this look**, give it a name and save. In Wardrobe choose **Share to Discovery**. A second account can now find the title on Discovery, Love it, reload the Loved tab and remove the heart. Private loved suggestions also appear in the owner's Loved tab before saving. The seven reference collages remain available in Discovery.
 
-Wardrobes and likes use localStorage partitioned by user email. Style drafts and confirmed feedback use sessionStorage (`style-draft:v2`); earlier drafts are not reused with the changed questionnaire. Data does not sync across devices. Share adds a copy to the user's local discovery board.
+Spring Boot initializes `studio_looks` and `studio_loves` after creating the account tables. A look records its owner, item IDs and photo paths, answers, feedback and timestamps for saving and publishing. A unique account/look key makes a repeated Love idempotent. Previous browser wardrobes and hearts import when their owner signs in on the same browser. Legacy wardrobe entries start private and can be shared explicitly.
+
+The API uses JWT for changes. `GET /api/studio` returns public looks and, when authenticated, the viewer's wardrobe and hearts. `POST /api/studio/suggest` accepts answers and optional previousId/feedback. `PUT /api/studio/{id}/love`, `/save` and `/share` apply the desired state. The backend serves catalog photos under `/api/catalog/img/`.
+
+DeepFashion uses a questionnaire text embedding to retrieve image vectors, then scores candidates using garment attributes, palette, pair compatibility and community Love. The rules in the HTML guide were illustrated on a different catalog. Sparse metadata limits the detail that can be verified. No model training is needed for this flow.
 
 ## Other screens
 
 - `/`: public landing page and video.
 - `/login`, `/register`: account forms with pending/error states and password visibility.
 - `/dashboard`: studio navigation.
-- `/wardrobe`: locally saved looks and sharing.
+- `/wardrobe`: saved looks and sharing.
 - `/discovery`, `/discovery-public`: reference looks, search, filters and likes. Guest likes lead to login.
 
 ## Verification
@@ -49,4 +55,4 @@ npm run build
 
 In restricted environments where Turbopack cannot bind an internal port, use `npm run build -- --webpack`.
 
-Tests cover reference ranking/search/filtering, all seven feedback branches, conditional questionnaire controls, dress scope, supported sleeves and exclusive avoids. Manually check login/register without a demo panel, questionnaire Back navigation, each dislike path, upstream edits, cancel, review/apply and the no-match explanation. Real replacement generation remains an integration task.
+Tests cover reference ranking/search/filtering, all seven feedback branches, conditional questionnaire controls, dress scope, supported sleeves and exclusive avoids. Manually check login/register without a demo panel, questionnaire Back navigation, each dislike path, upstream edits, cancel, review/apply and the no-match explanation.

@@ -1,4 +1,4 @@
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 /* ---------- helpers ---------- */
 
@@ -6,7 +6,7 @@ function authHeader(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
     signal: init?.signal ?? AbortSignal.timeout(15000),

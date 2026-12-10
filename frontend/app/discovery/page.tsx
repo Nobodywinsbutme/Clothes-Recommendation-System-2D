@@ -6,7 +6,6 @@ import { Search, SlidersHorizontal, Heart, LoaderCircle } from "lucide-react";
 import SiteShell from "@/components/site-shell";
 import OutfitCard from "@/components/outfit-card";
 import {
-  OUTFITS,
   filterOutfits,
   type DiscoveryFilter,
   type Outfit,
@@ -16,39 +15,21 @@ import { useStudio } from "@/lib/studio-context";
 const FILTERS: DiscoveryFilter[] = ["For you", "Latest", "Most loved", "Loved"];
 export default function DiscoveryPage() {
   const { user, loading } = useAuth();
-  const { saved, liked, toggleLike, ready, error: storageError } = useStudio();
+  const { publicLooks, privateLoved, liked, love, ready, error: storageError } = useStudio();
   const router = useRouter();
   const [filter, setFilter] = useState<DiscoveryFilter>("For you");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const outfits = useMemo(() => {
-    const shared: Outfit[] = saved
-      .filter((item) => item.shared)
-      .flatMap((item) => {
-        const source = OUTFITS.find((outfit) => outfit.id === item.outfitId);
-        return source
-          ? [
-              {
-                ...source,
-                id: `saved-${item.id}`,
-                title: item.title,
-                createdAt: item.createdAt,
-                likes: 0,
-                author: user?.displayName ?? "You",
-              },
-            ]
-          : [];
-      });
-    return filterOutfits([...shared, ...OUTFITS], filter, query, liked);
-  }, [saved, user, filter, query, liked]);
-  function like(outfit: Outfit) {
+  const outfits = useMemo(() => filterOutfits(filter === "Loved" ? [...privateLoved,...publicLooks] : publicLooks,
+    filter,query,liked), [privateLoved,publicLooks,filter,query,liked]);
+  async function like(outfit: Outfit) {
     if (!user) {
       router.push("/login");
       return;
     }
     try {
-      toggleLike(outfit.id);
+      await love(outfit.id,!liked.includes(outfit.id));
       setError("");
       setMessage(
         `${outfit.title} ${liked.includes(outfit.id) ? "removed from" : "added to"} your loved outfits.`,
@@ -156,10 +137,7 @@ export default function DiscoveryPage() {
             </button>
           </div>
         )}
-        <p className="local-note">
-          Reference outfits for inspiration. Likes and shared looks are local to
-          this browser.
-        </p>
+
       </main>
     </SiteShell>
   );

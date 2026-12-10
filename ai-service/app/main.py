@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from qdrant_client import QdrantClient
 
 from . import config
+from .catalog_outfits import recommend
 
 app = FastAPI(title="Fashion AI Service")
 
@@ -21,6 +22,11 @@ def get_clip():
 @app.get("/health")
 def health():
     return {"service": "ai-service", "status": "ok"}
+
+
+@app.post("/outfits")
+def generate_outfit(payload: dict):
+    return recommend(_qdrant, get_clip(), payload)
 
 
 @app.get("/health/qdrant")

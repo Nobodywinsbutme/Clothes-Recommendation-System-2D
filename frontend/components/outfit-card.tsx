@@ -1,6 +1,9 @@
 "use client";
-import Image from "next/image";
+import LookPhotos from "./look-photos";
 import { Heart } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { API } from "@/lib/api";
 import type { Outfit } from "@/lib/outfits";
 export default function OutfitCard({
   outfit,
@@ -11,8 +14,22 @@ export default function OutfitCard({
   liked: boolean;
   onLike: () => void;
 }) {
+  const article = useRef<HTMLElement>(null);
+  const { token } = useAuth();
+  useEffect(() => {
+    if (!token || !article.current || !outfit.items?.length) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void fetch(API + "/api/studio/" + encodeURIComponent(outfit.id) + "/impression", {
+        method: "PUT", headers: {Authorization: "Bearer " + token},
+      }).catch(() => {});
+    });
+    observer.observe(article.current);
+    return () => observer.disconnect();
+  }, [token, outfit.id, outfit.items?.length]);
   return (
-    <article className="outfit-card">
+    <article className="outfit-card" ref={article}>
       <div className="card-author">
         <span className="avatar" aria-hidden="true">
           {outfit.author
@@ -24,19 +41,14 @@ export default function OutfitCard({
         <div>
           <p>{outfit.author}</p>
           <span>
-            {outfit.id.startsWith("saved-")
-              ? "From your wardrobe"
+            {outfit.items?.length
+              ? "Community outfit"
               : "Inspiration edit"}
           </span>
         </div>
       </div>
       <div className="outfit-image">
-        <Image
-          src={outfit.image}
-          alt={outfit.description}
-          fill
-          sizes="(max-width: 650px) 90vw, (max-width: 1000px) 45vw, 30vw"
-        />
+        <LookPhotos outfit={outfit}/>
       </div>
       <div className="outfit-copy">
         <h2>{outfit.title}</h2>
@@ -56,11 +68,11 @@ export default function OutfitCard({
         >
           <Heart size={18} fill={liked ? "currentColor" : "none"} />
           <span>
-            {liked ? "Liked" : "Like"} · {outfit.likes + Number(liked)}
+            {liked ? "Liked" : "Like"} · {outfit.likes}
           </span>
         </button>
         <span>
-          {outfit.id.startsWith("saved-") ? "Shared locally" : "Sample outfit"}
+          {outfit.items?.length ? "Outfit" : "Sample outfit"}
         </span>
       </div>
     </article>

@@ -55,7 +55,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--smoke-test", action="store_true")
     ap.add_argument("--validate-only", action="store_true")
-    ap.add_argument("--seed-dir", type=Path, default=root / "seed")
+    ap.add_argument("--seed-dir", type=Path, default=root / "seed" / "deepfashion")
     ap.add_argument("--samples", type=Path)
     ap.add_argument("--output", type=Path, help="New checkpoint file; existing files are not overwritten")
     ap.add_argument("--checkpoint", type=Path, help="Evaluate an existing trained checkpoint")
