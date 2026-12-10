@@ -21,7 +21,7 @@ import java.util.Optional;
 public class LookRepository {
 
     /** một món trong look: vị trí, slot và id món trong catalog */
-    public record ItemRef(int position, String slot, long itemId) {}
+    public record ItemRef(int position, String slot, String itemId) {}
 
     /** look của chính người hỏi, đủ để sửa (refine) tiếp */
     public record OwnedLook(String id, String answers, String feedback) {}
@@ -103,7 +103,7 @@ public class LookRepository {
                 + " order by look_id, position",
             (ResultSet rs) -> {
                 byLook.computeIfAbsent(rs.getString("look_id"), k -> new ArrayList<>())
-                    .add(new ItemRef(rs.getInt("position"), rs.getString("slot"), rs.getLong("item_id")));
+                    .add(new ItemRef(rs.getInt("position"), rs.getString("slot"), rs.getString("item_id")));
             },
             lookIds.toArray());
         return byLook;

@@ -2,8 +2,9 @@ package com.group10.fashion.catalog;
 
 import java.util.List;
 
+// id dạng chuỗi chữ số chuẩn (xem ItemIds), vì id Qdrant có thể vượt kiểu long
 public record CatalogItem(
-    long id,
+    String id,
     String image,
     String category,
     String categoryType,

@@ -1,0 +1,6 @@
+# Chỉ dùng khi chạy test, không vào file jar. Spring đọc file này sau application.yml chính nên nó thắng.
+# Test 003/004 dùng DeepFashion làm dữ liệu mẫu (quyết định Q3 của 005), còn chạy thật dùng all_outfits.
+app:
+  catalog:
+    seed-file: ../seed/deepfashion/items.jsonl
+    image-dir: ../data/img

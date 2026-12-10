@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group10.fashion.catalog.CatalogItem;
 import com.group10.fashion.catalog.CatalogItemRepository;
+import com.group10.fashion.catalog.ItemIds;
 import com.group10.fashion.studio.LookRepository.BoardRow;
 import com.group10.fashion.studio.LookRepository.ItemRef;
 import com.group10.fashion.studio.LookRepository.Lasting;
@@ -88,7 +89,7 @@ public class StudioService {
 
         // 3. Kết quả từ dịch vụ khác cũng phải kiểm như dữ liệu người dùng gửi lên.
         List<ItemRef> refs = checkOutfit(answer);
-        Map<Long, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
+        Map<String, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
         if (items.size() != refs.size()) {
             throw AiOutfitClient.invalid();
         }
@@ -107,21 +108,17 @@ public class StudioService {
             itemResponses(refs, items), now, true, false, false, 0);
     }
 
-    /** outfit hợp lệ là [áo, quần] hoặc [đầm], mỗi id là số và không trùng nhau */
+    /** outfit hợp lệ là [áo, quần] hoặc [đầm], mỗi id là id chuẩn (xem ItemIds) và không trùng nhau */
     private List<ItemRef> checkOutfit(JsonNode answer) {
-        Map<String, Long> bySlot = new LinkedHashMap<>();
+        Map<String, String> bySlot = new LinkedHashMap<>();
         for (JsonNode node : answer) {
             JsonNode id = node.get("id");
             JsonNode slot = node.get("slot");
             if (id == null || slot == null || !slot.isTextual() || !(id.isTextual() || id.isIntegralNumber())) {
                 throw AiOutfitClient.invalid();
             }
-            long itemId;
-            try {
-                itemId = Long.parseLong(id.asText());
-            } catch (NumberFormatException e) {
-                throw AiOutfitClient.invalid();
-            }
+            String idText = id.isIntegralNumber() ? id.bigIntegerValue().toString() : id.asText();
+            String itemId = ItemIds.canonical(idText).orElseThrow(AiOutfitClient::invalid);
             if (bySlot.put(slot.asText(), itemId) != null) {
                 throw AiOutfitClient.invalid(); // hai món cùng một slot
             }
@@ -154,7 +151,7 @@ public class StudioService {
     /** các món của một look, đúng dạng ai-service dùng cho "previous" */
     private List<Map<String, Object>> itemsForAi(String lookId) {
         List<ItemRef> refs = looks.items(List.of(lookId)).getOrDefault(lookId, List.of());
-        Map<Long, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
+        Map<String, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
         List<Map<String, Object>> out = new ArrayList<>();
         for (LookItemResponse i : itemResponses(refs, items)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -197,7 +194,7 @@ public class StudioService {
         Long viewerId = email == null ? null : users.findByEmail(email).map(User::getId).orElse(null);
         List<BoardRow> rows = looks.board(viewerId);
         Map<String, List<ItemRef>> refsByLook = looks.items(rows.stream().map(BoardRow::id).toList());
-        Map<Long, CatalogItem> items = catalog.findByIds(refsByLook.values().stream()
+        Map<String, CatalogItem> items = catalog.findByIds(refsByLook.values().stream()
             .flatMap(List::stream).map(ItemRef::itemId).collect(Collectors.toSet()));
 
         List<LookResponse> out = new ArrayList<>();
@@ -221,17 +218,17 @@ public class StudioService {
     }
 
     /** ví dụ "pink Blouse + blue Jeans" */
-    private static String generatedDescription(List<ItemRef> refs, Map<Long, CatalogItem> items) {
+    private static String generatedDescription(List<ItemRef> refs, Map<String, CatalogItem> items) {
         return refs.stream()
             .map(r -> items.get(r.itemId()))
             .map(i -> i.color() + " " + i.category())
             .collect(Collectors.joining(" + "));
     }
 
-    private static List<LookItemResponse> itemResponses(List<ItemRef> refs, Map<Long, CatalogItem> items) {
+    private static List<LookItemResponse> itemResponses(List<ItemRef> refs, Map<String, CatalogItem> items) {
         return refs.stream().map(r -> {
             CatalogItem i = items.get(r.itemId());
-            return new LookItemResponse(String.valueOf(i.id()), r.slot(), i.category(), i.color(), i.image(),
+            return new LookItemResponse(i.id(), r.slot(), i.category(), i.color(), i.image(),
                 i.attributes());
         }).toList();
     }

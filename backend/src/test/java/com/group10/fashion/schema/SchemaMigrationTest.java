@@ -10,8 +10,16 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,7 +41,22 @@ class SchemaMigrationTest extends IntegrationTestBase {
 
         assertThat(jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank",
-                String.class)).containsExactly("1", "2", "3", "4");
+                String.class)).containsExactlyElementsOf(migrationVersions());
+    }
+
+    // Đọc version từ chính thư mục migration, nên thêm V5, V6... không phải sửa (mở khóa) test này nữa.
+    static List<String> migrationVersions() {
+        try {
+            Resource[] files = new PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*__*.sql");
+            List<String> versions = Arrays.stream(files)
+                    .map(f -> f.getFilename().substring(1, f.getFilename().indexOf("__")))
+                    .sorted(Comparator.comparingInt(Integer::parseInt))
+                    .toList();
+            assertThat(versions).as("migration files on the classpath").startsWith("1", "2");
+            return versions;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Test
@@ -99,11 +122,18 @@ class SchemaMigrationTest extends IntegrationTestBase {
         try (var upgraded = startApp(url, "root", MYSQL.getPassword(), "--spring.flyway.baseline-on-migrate=true")) {
             assertThat(upgraded.isActive()).isTrue();
             assertThat(old.queryForList("select type from flyway_schema_history order by installed_rank", String.class))
-                    .containsExactly("BASELINE", "SQL", "SQL", "SQL");
+                    .containsExactlyElementsOf(baselineThenSql());
             assertThat(old.queryForObject("select count(*) from studio_impressions", Integer.class)).isZero();
             assertThat(old.queryForObject("select count(*) from studio_replacements", Integer.class)).isZero();
             assertThat(old.queryForObject("select count(*) from studio_loves l join studio_looks s on l.look_key=s.id join users u on u.id=s.owner_id join outfit_history h on h.user_id=u.id where h.title='Old look' and s.title='Saved'", Integer.class)).isOne();
         }
+    }
+
+    // V1 thành mốc baseline, mọi version sau đó chạy như một migration SQL
+    private static List<String> baselineThenSql() {
+        List<String> types = new ArrayList<>(List.of("BASELINE"));
+        types.addAll(Collections.nCopies(migrationVersions().size() - 1, "SQL"));
+        return types;
     }
 
     private ConfigurableApplicationContext startApp(String url, String user, String password, String... extraArgs) {
