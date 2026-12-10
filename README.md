@@ -18,7 +18,8 @@ Browser · Next.js / TypeScript                            localhost:3000
     ▼
 Backend · Spring Boot / Java 21                           localhost:8080
     ├── MySQL 8.4 · accounts, looks, hearts, impressions and refinements
-    ├── Catalog photos · serves data/img through /api/catalog/img/
+    ├── Catalog · loads seed/all_outfits/items.jsonl into MySQL,
+    │             serves data/all_outfits/items through /api/catalog/img/
     └── POST /outfits
           ▼
         AI service · FastAPI / PyTorch / CLIP              localhost:8000
@@ -136,4 +137,4 @@ docker compose --profile full up -d --force-recreate ai-service
 
 ## Upgrading an older MySQL database
 
-Fresh databases run Flyway V1 for accounts and history, then V2 for Studio. Databases already managed at V1 receive V2 on startup. For a populated database predating Flyway, back it up and rehearse the upgrade on a copy. Compare the existing table definitions, unique keys, foreign keys and indexes with the [migration scripts](backend/src/main/resources/db/migration/), including the history index on `(user_id, created_at)`. Reconcile differences before performing a one-time baseline at version 1. For a verified copy, the Spring Boot option is `--spring.flyway.baseline-on-migrate=true`. Confirm the migration history and the counts of accounts, looks and hearts, then return to the default startup configuration.
+Fresh databases run the Flyway migrations in order: V1 accounts and history, V2 the original Studio tables, V3 catalog items, V4 looks, V5 text item ids, V6 hearts and impressions. Databases already managed by Flyway receive the missing versions on startup. For a populated database predating Flyway, back it up and rehearse the upgrade on a copy. Compare the existing table definitions, unique keys, foreign keys and indexes with the [migration scripts](backend/src/main/resources/db/migration/), including the history index on `(user_id, created_at)`. Reconcile differences before performing a one-time baseline at version 1. For a verified copy, the Spring Boot option is `--spring.flyway.baseline-on-migrate=true`. Confirm the migration history and the counts of accounts, looks and hearts, then return to the default startup configuration.
