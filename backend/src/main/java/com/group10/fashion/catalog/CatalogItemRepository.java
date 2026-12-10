@@ -6,7 +6,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // Đọc bằng JdbcTemplate chứ không dùng JPA: bảng này do Flyway quản lý,
@@ -24,18 +30,32 @@ public class CatalogItemRepository {
         this.json = json;
     }
 
+    private static final String COLUMNS = "select id, image, category, category_type, attributes, color from catalog_items";
+
     public Optional<CatalogItem> findById(long id) {
-        List<CatalogItem> rows = jdbc.query(
-            "select id, image, category, category_type, attributes, color from catalog_items where id = ?",
-            (rs, i) -> new CatalogItem(
-                rs.getLong("id"),
-                rs.getString("image"),
-                rs.getString("category"),
-                rs.getString("category_type"),
-                toList(rs.getString("attributes")),
-                rs.getString("color")),
-            id);
-        return rows.stream().findFirst();
+        return jdbc.query(COLUMNS + " where id = ?", this::map, id).stream().findFirst();
+    }
+
+    /** các món tìm thấy, theo id; id không có trong catalog thì không có trong kết quả */
+    public Map<Long, CatalogItem> findByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Map<Long, CatalogItem> found = new HashMap<>();
+        jdbc.query(COLUMNS + " where id in (" + marks + ")", this::map, ids.toArray())
+            .forEach(item -> found.put(item.id(), item));
+        return found;
+    }
+
+    private CatalogItem map(ResultSet rs, int row) throws SQLException {
+        return new CatalogItem(
+            rs.getLong("id"),
+            rs.getString("image"),
+            rs.getString("category"),
+            rs.getString("category_type"),
+            toList(rs.getString("attributes")),
+            rs.getString("color"));
     }
 
     private List<String> toList(String jsonArray) {

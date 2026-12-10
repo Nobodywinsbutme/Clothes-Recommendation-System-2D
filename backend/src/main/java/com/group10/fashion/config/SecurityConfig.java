@@ -43,6 +43,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/ping-ai", "/actuator/health").permitAll()
                 // catalog là dữ liệu chung, không phải của riêng ai, nên ai cũng xem được
                 .requestMatchers(HttpMethod.GET, "/api/catalog/items/*", "/api/catalog/img/**").permitAll()
+                // board chỉ cho người lạ thấy look đã chia sẻ; các thao tác khác của studio vẫn cần token
+                .requestMatchers(HttpMethod.GET, "/api/studio").permitAll()
                 // the forward to /error after a crash must show the real status, not a 401
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .anyRequest().authenticated())
