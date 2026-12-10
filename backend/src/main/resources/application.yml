@@ -25,6 +25,12 @@ app:
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     timeout: ${AI_SERVICE_TIMEOUT:3s}
+    # gợi ý outfit chậm hơn health check nhiều (lần đầu ai-service còn phải nạp model CLIP)
+    suggest-timeout: ${AI_SUGGEST_TIMEOUT:60s}
+  catalog:
+    # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
+    seed-file: ${CATALOG_SEED_FILE:../seed/deepfashion/items.jsonl}
+    image-dir: ${CATALOG_IMAGE_DIR:../data/img}
 
 management:
   endpoints:

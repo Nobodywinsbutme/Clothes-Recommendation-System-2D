@@ -33,7 +33,7 @@ class SchemaMigrationTest extends IntegrationTestBase {
 
         assertThat(jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank",
-                String.class)).containsExactly("1", "2");
+                String.class)).containsExactly("1", "2", "3", "4");
     }
 
     @Test
@@ -99,7 +99,7 @@ class SchemaMigrationTest extends IntegrationTestBase {
         try (var upgraded = startApp(url, "root", MYSQL.getPassword(), "--spring.flyway.baseline-on-migrate=true")) {
             assertThat(upgraded.isActive()).isTrue();
             assertThat(old.queryForList("select type from flyway_schema_history order by installed_rank", String.class))
-                    .containsExactly("BASELINE", "SQL");
+                    .containsExactly("BASELINE", "SQL", "SQL", "SQL");
             assertThat(old.queryForObject("select count(*) from studio_impressions", Integer.class)).isZero();
             assertThat(old.queryForObject("select count(*) from studio_replacements", Integer.class)).isZero();
             assertThat(old.queryForObject("select count(*) from studio_loves l join studio_looks s on l.look_key=s.id join users u on u.id=s.owner_id join outfit_history h on h.user_id=u.id where h.title='Old look' and s.title='Saved'", Integer.class)).isOne();
