@@ -20,7 +20,8 @@ function view(look: ServerLook): Outfit {
     tags: [...new Set(items.flatMap(i => [i.category,i.color]))] };
 }
 export function imageUrl(item: CatalogItem) {
-  return API + "/api/catalog/" + item.image.split("/").map(encodeURIComponent).join("/");
+  const path = item.image.startsWith("all_outfits/") ? item.image.slice("all_outfits/".length) : item.image;
+  return API + "/api/catalog/img/" + path.split("/").map(encodeURIComponent).join("/");
 }
 function useBoard() {
   const { token, loading, user } = useAuth();

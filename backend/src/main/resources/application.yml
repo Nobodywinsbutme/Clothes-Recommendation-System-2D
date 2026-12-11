@@ -29,8 +29,8 @@ app:
     suggest-timeout: ${AI_SUGGEST_TIMEOUT:60s}
   catalog:
     # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
-    seed-file: ${CATALOG_SEED_FILE:../seed/deepfashion/items.jsonl}
-    image-dir: ${CATALOG_IMAGE_DIR:../data/img}
+    seed-file: ${CATALOG_SEED_FILE:/app/seed/all_outfits/items.jsonl}
+    image-dir: ${CATALOG_IMAGE_DIR:/app/catalog/img}
 
 management:
   endpoints:
