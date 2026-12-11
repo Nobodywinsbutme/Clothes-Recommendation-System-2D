@@ -25,6 +25,9 @@ __pycache__/
 # local experiment inputs, trained checkpoints and reports
 experiments/
 ai-service/checkpoints/
+# cloud build staging and local agent scratch files
+.build/
+.freebuff/
 # ide/os
 .idea/
 .DS_Store

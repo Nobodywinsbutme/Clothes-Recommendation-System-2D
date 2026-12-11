@@ -98,6 +98,27 @@ If suggestions fail, check the collection name, mounted photos and service logs.
 docker compose --profile full logs --tail 100 backend ai-service
 ```
 
+## Deploy the AI service to Google Cloud Run
+
+The full CLIP model needs more than 512 MB of RAM, so the AI service runs on Cloud Run instead of a small Render instance. The deployment keeps the 3.5 GB DeepFashion image tree out of the build context: it stages the FastAPI app plus the 418 `data/all_outfits/items` photos, bakes the CLIP weights into the image, and deploys with 4 GiB RAM, 2 vCPU and scale-to-zero.
+
+```powershell
+gcloud auth login
+gcloud config set project atstore-e0f4e
+./scripts/deploy-ai-service-cloudrun.ps1
+```
+
+The script builds `asia-southeast1-docker.pkg.dev/atstore-e0f4e/clothes-ai/ai-service` with Cloud Build and deploys the `clothes-ai-service` Cloud Run service. It reads `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` from the root `.env` and sets `CATALOG_IMAGE_DIR=/catalog/img`.
+
+After the first deploy, copy the printed service URL into the Render backend environment variable `AI_SERVICE_URL` (for example `https://clothes-ai-service-xxxx-as.a.run.app`). The backend keeps its existing 60-second `AI_SUGGEST_TIMEOUT`; a cold start takes about 35 seconds because the weights are loaded from the image, not downloaded.
+
+Use the log and health checks below to verify the new service:
+
+```powershell
+gcloud run services describe clothes-ai-service --region asia-southeast1 --format "value(status.url)"
+curl "$env:AI_URL/health/qdrant"
+```
+
 ## Changing secrets on an existing installation
 
 Edit the root `.env` on your own machine. Use a password manager to keep the new values. The browser only needs the public backend URL.
