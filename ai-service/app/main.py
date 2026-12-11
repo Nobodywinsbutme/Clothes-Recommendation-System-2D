@@ -15,9 +15,7 @@ def get_clip():
     if "clip" not in _clip:
         from .clip_utils import load_clip
 
-        _clip["clip"] = load_clip(
-            config.CLIP_MODEL, config.CLIP_PRETRAINED, config.DEVICE, text_only=True
-        )
+        _clip["clip"] = load_clip(config.CLIP_MODEL, config.CLIP_PRETRAINED, config.DEVICE)
     return _clip["clip"]
 
 
