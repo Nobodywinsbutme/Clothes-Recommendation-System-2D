@@ -9,6 +9,6 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 COPY seed/all_outfits/items.jsonl /app/seed/all_outfits/items.jsonl
-COPY data/all_outfits/items /app/catalog/img/items
+COPY data/all_outfits/items /app/catalog/img/all_outfits/items
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
