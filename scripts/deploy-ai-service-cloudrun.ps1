@@ -86,7 +86,7 @@ gcloud run deploy $Service `
     --allow-unauthenticated `
     --memory 4Gi `
     --cpu 2 `
-    --concurrency 2 `
+    --concurrency 1 `
     --min-instances 0 `
     --max-instances 1 `
     --timeout 300 `
