@@ -25,8 +25,9 @@ app:
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     timeout: ${AI_SERVICE_TIMEOUT:3s}
-    # gợi ý outfit chậm hơn health check nhiều (lần đầu ai-service còn phải nạp model CLIP)
-    suggest-timeout: ${AI_SUGGEST_TIMEOUT:60s}
+    # gợi ý outfit chậm hơn health check nhiều (lần đầu ai-service còn phải nạp model CLIP).
+    # 120 giây để chịu được cold start của Render; FE chờ 180 giây nên không cắt trước.
+    suggest-timeout: ${AI_SUGGEST_TIMEOUT:120s}
   catalog:
     # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
     seed-file: ${CATALOG_SEED_FILE:/app/seed/all_outfits/items.jsonl}

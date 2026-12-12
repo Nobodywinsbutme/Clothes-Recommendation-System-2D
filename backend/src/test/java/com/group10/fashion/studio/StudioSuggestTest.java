@@ -29,7 +29,7 @@ class StudioSuggestTest extends StudioTestBase {
     static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     static final String NO_MATCH = "Không tìm được outfit phù hợp. Hãy thử đổi lựa chọn của bạn.";
 
-    // chờ ai-service 2 giây thay vì 60 để test "chậm" chạy nhanh; giá trị 60 giây do NFR-1 test riêng
+    // chờ ai-service 2 giây thay vì 120 để test "chậm" chạy nhanh; giá trị 120 giây do NFR-1 test riêng
     @DynamicPropertySource
     static void shortTimeout(DynamicPropertyRegistry registry) {
         registry.add("app.ai-service.suggest-timeout", () -> "2s");

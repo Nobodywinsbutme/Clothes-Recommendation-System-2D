@@ -9,7 +9,8 @@ function authHeader(token: string): HeadersInit {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
-    signal: init?.signal ?? AbortSignal.timeout(15000),
+    // 60 giây: đủ cho cold start của BE trên Render; suggest tự đặt timeout riêng dài hơn.
+    signal: init?.signal ?? AbortSignal.timeout(60000),
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
