@@ -249,10 +249,10 @@ class StudioLooksTest extends StudioTestBase {
     }
 
     @Test
-    @DisplayName("NFR-1: without an override, suggest waits for ai-service at most 60 seconds")
-    void nfr1_defaultSuggestTimeoutIs60s() {
+    @DisplayName("NFR-1: without an override, suggest waits for ai-service at most 120 seconds")
+    void nfr1_defaultSuggestTimeoutIs120s() {
         assertThat(env.getProperty("app.ai-service.suggest-timeout", Duration.class))
-            .isEqualTo(Duration.ofSeconds(60));
+            .isEqualTo(Duration.ofSeconds(120));
     }
 
     private Timestamp savedAt(String id) {

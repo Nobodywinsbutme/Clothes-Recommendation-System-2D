@@ -131,8 +131,15 @@ public class CatalogLoader {
         }
 
         JsonNode id = n.get("id");
-        if (id == null || !id.isIntegralNumber() || !id.canConvertToLong() || id.asLong() < 0) {
-            throw error(file, lineNo, "id must be a whole number >= 0");
+        if (id == null || !id.isIntegralNumber()) {
+            throw error(file, lineNo, "id must be an unsigned 64-bit whole number");
+        }
+        long itemId;
+        try {
+            // Qdrant IDs are uint64; preserve their bit pattern in Java's signed long.
+            itemId = Long.parseUnsignedLong(id.asText());
+        } catch (NumberFormatException e) {
+            throw error(file, lineNo, "id must be an unsigned 64-bit whole number");
         }
 
         JsonNode attrs = n.get("attributes");
@@ -149,7 +156,7 @@ public class CatalogLoader {
 
         // giới hạn độ dài khớp với cột trong V2__catalog_items.sql
         return new CatalogItem(
-            id.asLong(),
+            itemId,
             text(file, lineNo, n, "image", 255),
             text(file, lineNo, n, "category", 64),
             text(file, lineNo, n, "category_type", 16),

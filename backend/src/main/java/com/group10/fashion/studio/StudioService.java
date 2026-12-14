@@ -118,7 +118,7 @@ public class StudioService {
             }
             long itemId;
             try {
-                itemId = Long.parseLong(id.asText());
+                itemId = Long.parseUnsignedLong(id.asText());
             } catch (NumberFormatException e) {
                 throw AiOutfitClient.invalid();
             }
@@ -231,7 +231,7 @@ public class StudioService {
     private static List<LookItemResponse> itemResponses(List<ItemRef> refs, Map<Long, CatalogItem> items) {
         return refs.stream().map(r -> {
             CatalogItem i = items.get(r.itemId());
-            return new LookItemResponse(String.valueOf(i.id()), r.slot(), i.category(), i.color(), i.image(),
+            return new LookItemResponse(Long.toUnsignedString(i.id()), r.slot(), i.category(), i.color(), i.image(),
                 i.attributes());
         }).toList();
     }

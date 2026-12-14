@@ -24,7 +24,7 @@ public class CatalogController {
     public CatalogItemResponse item(@PathVariable String id) {
         long n;
         try {
-            n = Long.parseLong(id);
+            n = Long.parseUnsignedLong(id);
         } catch (NumberFormatException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -38,7 +38,7 @@ public class CatalogController {
         String id, String image, String category, String categoryType, List<String> attributes, String color) {
 
         static CatalogItemResponse from(CatalogItem it) {
-            return new CatalogItemResponse(String.valueOf(it.id()), it.image(), it.category(),
+            return new CatalogItemResponse(Long.toUnsignedString(it.id()), it.image(), it.category(),
                 it.categoryType(), it.attributes(), it.color());
         }
     }
