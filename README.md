@@ -119,6 +119,20 @@ gcloud run services describe clothes-ai-service --region asia-southeast1 --forma
 curl "$env:AI_URL/health/qdrant"
 ```
 
+## Automatic CI/CD
+
+Pull requests and pushes to `main` run three unit-test jobs in GitHub Actions:
+
+| Job | Command |
+|---|---|
+| `Backend unit tests` | `./mvnw -B --no-transfer-progress test -Dgroups=unit` in `backend/` |
+| `AI service unit tests` | `python -m unittest discover -s tests -p "test_*.py" -v` in `ai-service/`, after installing CPU torch and `requirements.txt` |
+| `Frontend unit tests` | `npm ci` then `npm test` in `frontend/` |
+
+Pull requests only run the tests. A push to `main` runs them again and, when all three pass, the `Deploy AI service (Cloud Run)` job builds and deploys the AI image. The image is tagged with the commit SHA; Cloud Run's existing environment variables (Qdrant credentials, `CATALOG_IMAGE_DIR`, `DEVICE`) are kept. Authentication uses Workload Identity Federation (pool `github-actions`, service account `github-deploy@atstore-e0f4e.iam.gserviceaccount.com`), so no service-account key or GitHub secret is stored in the repository.
+
+Render deploys `backend` and `frontend` automatically from `main`; the AI service is updated only by the workflow (or by the manual script above). To stop merges while tests fail, protect `main` in GitHub and require the three unit-test jobs as status checks. The integration tests that need MySQL/Testcontainers (`@SpringBootTest`) are intentionally not part of CI.
+
 ## Changing secrets on an existing installation
 
 Edit the root `.env` on your own machine. Use a password manager to keep the new values. The browser only needs the public backend URL.
