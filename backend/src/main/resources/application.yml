@@ -29,7 +29,7 @@ app:
     # 120 giây để chịu được cold start của Render; FE chờ 180 giây nên không cắt trước.
     suggest-timeout: ${AI_SUGGEST_TIMEOUT:120s}
   catalog:
-    # đường dẫn tính từ thư mục backend/ (chạy local) hoặc /app (trong Docker)
+    # đường dẫn tính từ thư mục backend/ khi chạy local; trong Docker thì Dockerfile đặt bằng ENV
     seed-file: ${CATALOG_SEED_FILE:../seed/all_outfits/items.jsonl}
     image-dir: ${CATALOG_IMAGE_DIR:../data/all_outfits/items}
 
