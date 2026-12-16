@@ -33,12 +33,14 @@ services:
 
   ai-service:
     profiles: ["full"]
-    build: ./ai-service
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
     container_name: fashion-ai
     environment:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-fashion_items}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-all_outfits}
       CATALOG_IMAGE_DIR: /catalog/img
     volumes:
       - ./data/all_outfits/items:/catalog/img:ro
@@ -49,7 +51,9 @@ services:
 
   backend:
     profiles: ["full"]
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: fashion-backend
     environment:
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC

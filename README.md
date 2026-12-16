@@ -99,6 +99,41 @@ If suggestions fail, check the collection name, mounted photos and service logs.
 docker compose --profile full logs --tail 100 backend ai-service
 ```
 
+## Deploy the AI service to Google Cloud Run
+
+The full CLIP model needs more than 512 MB of RAM, so the AI service runs on Cloud Run instead of a small Render instance. The deployment keeps the 3.5 GB DeepFashion image tree out of the build context: it stages the FastAPI app plus the 418 `data/all_outfits/items` photos, bakes the CLIP weights into the image, and deploys with 4 GiB RAM, 2 vCPU and scale-to-zero.
+
+```powershell
+gcloud auth login
+gcloud config set project atstore-e0f4e
+./scripts/deploy-ai-service-cloudrun.ps1
+```
+
+The script builds `asia-southeast1-docker.pkg.dev/atstore-e0f4e/clothes-ai/ai-service` with Cloud Build and deploys the `clothes-ai-service` Cloud Run service. It reads `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` from the root `.env` and sets `CATALOG_IMAGE_DIR=/catalog/img`.
+
+After the first deploy, copy the printed service URL into the Render backend environment variable `AI_SERVICE_URL` (for example `https://clothes-ai-service-xxxx-as.a.run.app`). The backend keeps its existing 60-second `AI_SUGGEST_TIMEOUT`; a cold start takes about 35 seconds because the weights are loaded from the image, not downloaded.
+
+Use the log and health checks below to verify the new service:
+
+```powershell
+gcloud run services describe clothes-ai-service --region asia-southeast1 --format "value(status.url)"
+curl "$env:AI_URL/health/qdrant"
+```
+
+## Automatic CI/CD
+
+Pull requests and pushes to `main` run three unit-test jobs in GitHub Actions:
+
+| Job | Command |
+|---|---|
+| `Backend unit tests` | `./mvnw -B --no-transfer-progress test -Dgroups=unit` in `backend/` |
+| `AI service unit tests` | `python -m unittest discover -s tests -p "test_*.py" -v` in `ai-service/`, after installing CPU torch and `requirements.txt` |
+| `Frontend unit tests` | `npm ci` then `npm test` in `frontend/` |
+
+Pull requests only run the tests. A push to `main` runs them again and, when all three pass, the `Deploy AI service (Cloud Run)` job builds and deploys the AI image. The image is tagged with the commit SHA; Cloud Run's existing environment variables (Qdrant credentials, `CATALOG_IMAGE_DIR`, `DEVICE`) are kept. Authentication uses Workload Identity Federation (pool `github-actions`, service account `github-deploy@atstore-e0f4e.iam.gserviceaccount.com`), so no service-account key or GitHub secret is stored in the repository.
+
+Render deploys `backend` and `frontend` automatically from `main`; the AI service is updated only by the workflow (or by the manual script above). To stop merges while tests fail, protect `main` in GitHub and require the three unit-test jobs as status checks. The integration tests that need MySQL/Testcontainers (`@SpringBootTest`) are intentionally not part of CI.
+
 ## Changing secrets on an existing installation
 
 Edit the root `.env` on your own machine. Use a password manager to keep the new values. The browser only needs the public backend URL.

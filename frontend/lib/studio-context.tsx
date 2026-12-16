@@ -20,7 +20,10 @@ function view(look: ServerLook): Outfit {
     tags: [...new Set(items.flatMap(i => [i.category,i.color]))] };
 }
 export function imageUrl(item: CatalogItem) {
-  return API + "/api/catalog/" + item.image.split("/").map(encodeURIComponent).join("/");
+  // Qdrant payloads use "all_outfits/items/x.png" and the backend serves
+  // catalog/img/all_outfits/items/x.png. Older payloads prefix "img/".
+  const path = item.image.startsWith("img/") ? item.image.slice("img/".length) : item.image;
+  return API + "/api/catalog/img/" + path.split("/").map(encodeURIComponent).join("/");
 }
 function useBoard() {
   const { token, loading, user } = useAuth();
