@@ -58,6 +58,9 @@ class StudioServiceTest {
     LookRepository looks;
 
     @Mock
+    LikeRepository likes;
+
+    @Mock
     CatalogItemRepository catalog;
 
     @Mock
@@ -75,7 +78,7 @@ class StudioServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StudioService(looks, catalog, users, ai, transactions, json);
+        service = new StudioService(looks, likes, catalog, users, ai, transactions, json);
         user = new User(EMAIL, "hashed", "Lan");
         ReflectionTestUtils.setField(user, "id", USER_ID);
     }
@@ -86,23 +89,23 @@ class StudioServiceTest {
     }
 
     private static CatalogItem blouse() {
-        return new CatalogItem(13L, "img/Sheer_Pleated-Front_Blouse/img_00000014.jpg",
+        return new CatalogItem("13", "img/Sheer_Pleated-Front_Blouse/img_00000014.jpg",
             "Blouse", "top", List.of("summer"), "pink");
     }
 
     private static CatalogItem jeans() {
-        return new CatalogItem(139798L, "img/Mineral_Wash_Skinny_Jeans/img_00000014.jpg",
+        return new CatalogItem("139798", "img/Mineral_Wash_Skinny_Jeans/img_00000014.jpg",
             "Jeans", "bottom", List.of("acid", "destroyed", "distressed", "light", "mineral", "wash"),
             "blue");
     }
 
     private static CatalogItem dress() {
-        return new CatalogItem(198817L, "img/Open-Shoulder_Eyelash_Lace_Dress/img_00000021.jpg",
+        return new CatalogItem("198817", "img/Open-Shoulder_Eyelash_Lace_Dress/img_00000021.jpg",
             "Dress", "dress", List.of("lace", "lace trim"), "white");
     }
 
-    private static Map<Long, CatalogItem> topAndBottom() {
-        return Map.of(13L, blouse(), 139798L, jeans());
+    private static Map<String, CatalogItem> topAndBottom() {
+        return Map.of("13", blouse(), "139798", jeans());
     }
 
     @Test
@@ -155,7 +158,7 @@ class StudioServiceTest {
         assertThat(json.readTree(look.answers())).isEqualTo(json.valueToTree(request.answers()));
         assertThat(look.feedback()).isEqualTo("{}");
         assertThat(look.items()).containsExactly(
-            new ItemRef(0, "top", 13), new ItemRef(1, "bottom", 139798));
+            new ItemRef(0, "top", "13"), new ItemRef(1, "bottom", "139798"));
     }
 
     @Test
@@ -165,7 +168,7 @@ class StudioServiceTest {
         when(ai.outfits(any())).thenReturn(json.readTree("""
             [{"id":"198817","slot":"dress"}]
             """));
-        when(catalog.findByIds(any())).thenReturn(Map.of(198817L, dress()));
+        when(catalog.findByIds(any())).thenReturn(Map.of("198817", dress()));
 
         LookResponse response = service.suggest(EMAIL,
             new SuggestRequest(Map.of("layout", List.of("Dress")), null, null));
@@ -187,7 +190,7 @@ class StudioServiceTest {
         when(looks.findOwned(previousId.toString(), USER_ID))
             .thenReturn(Optional.of(new OwnedLook(previousId.toString(), previousAnswers, "{}")));
         when(looks.items(List.of(previousId.toString()))).thenReturn(Map.of(previousId.toString(),
-            List.of(new ItemRef(0, "top", 13), new ItemRef(1, "bottom", 139798))));
+            List.of(new ItemRef(0, "top", "13"), new ItemRef(1, "bottom", "139798"))));
         when(looks.chainPairs(previousId.toString(), USER_ID)).thenReturn(List.of("13-139798"));
         when(catalog.findByIds(any())).thenReturn(topAndBottom());
         when(ai.outfits(any())).thenReturn(json.readTree("""
@@ -246,7 +249,7 @@ class StudioServiceTest {
         when(ai.outfits(any())).thenReturn(json.readTree("""
             [{"id":"13","slot":"top"},{"id":"139798","slot":"bottom"}]
             """));
-        when(catalog.findByIds(any())).thenReturn(Map.of(13L, blouse()));
+        when(catalog.findByIds(any())).thenReturn(Map.of("13", blouse()));
 
         assertThatThrownBy(() -> service.suggest(EMAIL,
             new SuggestRequest(Map.of("layout", List.of("Top + trousers")), null, null)))
@@ -367,7 +370,7 @@ class StudioServiceTest {
         String lastingFeedback = "{\"reason\":[\"Color\"],\"persistence\":[\"lasting\"]}";
         when(looks.lasting(USER_ID)).thenReturn(List.of(new Lasting(lastingFeedback, "old-look")));
         when(looks.items(List.of("old-look"))).thenReturn(Map.of("old-look",
-            List.of(new ItemRef(0, "top", 13), new ItemRef(1, "bottom", 139798))));
+            List.of(new ItemRef(0, "top", "13"), new ItemRef(1, "bottom", "139798"))));
         when(catalog.findByIds(any())).thenReturn(topAndBottom());
         when(ai.outfits(any())).thenReturn(json.readTree("""
             [{"id":"13","slot":"top"},{"id":"139798","slot":"bottom"}]

@@ -20,13 +20,15 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
-// Nạp file seed/items.jsonl vào bảng catalog_items.
+// Nạp file seed (DeepFashion hoặc all_outfits) vào bảng catalog_items.
 // Làm 2 bước: kiểm tra hết file trước, rồi mới ghi. File có một dòng lỗi thì không ghi gì cả.
 @Component
 public class CatalogLoader {
 
     // mỗi câu INSERT ghi 500 món, 20.000 món chỉ cần 40 câu
     private static final int CHUNK = 500;
+
+    private static final String ALL_OUTFITS_IMAGES = "all_outfits/items/";
 
     private static final String UPSERT_HEAD =
         "insert into catalog_items (id, image, category, category_type, attributes, color) values ";
@@ -103,7 +105,7 @@ public class CatalogLoader {
     private List<CatalogItem> parse(Path file, byte[] bytes) {
         String[] lines = new String(bytes, StandardCharsets.UTF_8).split("\n", -1);
         List<CatalogItem> items = new ArrayList<>(lines.length);
-        Set<Long> seen = new HashSet<>();
+        Set<String> seen = new HashSet<>();
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i].strip();
             if (line.isEmpty()) {
@@ -130,17 +132,14 @@ public class CatalogLoader {
             throw error(file, lineNo, "not a JSON object");
         }
 
-        JsonNode id = n.get("id");
-        if (id == null || !id.isIntegralNumber()) {
-            throw error(file, lineNo, "id must be an unsigned 64-bit whole number");
-        }
-        long itemId;
-        try {
-            // Qdrant IDs are uint64; preserve their bit pattern in Java's signed long.
-            itemId = Long.parseUnsignedLong(id.asText());
-        } catch (NumberFormatException e) {
-            throw error(file, lineNo, "id must be an unsigned 64-bit whole number");
-        }
+        // id ghi dạng số hay chuỗi đều được, miễn là dạng chuẩn và nằm trong 0 … 2^64−1
+        JsonNode idNode = n.get("id");
+        String idText = idNode == null ? null
+            : idNode.isIntegralNumber() ? idNode.bigIntegerValue().toString()
+            : idNode.isTextual() ? idNode.asText()
+            : null;
+        String id = ItemIds.canonical(idText).orElseThrow(() -> error(file, lineNo,
+            "id must be a whole number from 0 to 18446744073709551615, without sign or leading zeros"));
 
         JsonNode attrs = n.get("attributes");
         if (attrs == null || !attrs.isArray()) {
@@ -154,10 +153,18 @@ public class CatalogLoader {
             attributes.add(a.asText());
         }
 
-        // giới hạn độ dài khớp với cột trong V2__catalog_items.sql
+        // ảnh all_outfits được phục vụ dưới img/<tên file>, giống giá trị ai-service gửi cho cùng món đó
+        String image = text(file, lineNo, n, "image", Integer.MAX_VALUE);
+        if (image.startsWith(ALL_OUTFITS_IMAGES)) {
+            image = "img/" + image.substring(ALL_OUTFITS_IMAGES.length());
+        }
+        // giới hạn độ dài khớp với cột trong V3__catalog_items.sql; ảnh kiểm trên giá trị sẽ lưu
+        if (image.length() > 255) {
+            throw error(file, lineNo, "image is longer than 255 characters");
+        }
         return new CatalogItem(
-            itemId,
-            text(file, lineNo, n, "image", 255),
+            id,
+            image,
             text(file, lineNo, n, "category", 64),
             text(file, lineNo, n, "category_type", 16),
             List.copyOf(attributes),

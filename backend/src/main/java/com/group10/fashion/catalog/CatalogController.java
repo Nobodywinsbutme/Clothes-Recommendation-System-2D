@@ -19,16 +19,11 @@ public class CatalogController {
         this.items = items;
     }
 
-    // id nhận dạng chuỗi: "abc" hay số quá lớn cũng chỉ là "không tìm thấy", không phải lỗi 400
+    // id nhận dạng chuỗi: "abc", "013" hay số quá lớn cũng chỉ là "không tìm thấy", không phải lỗi 400
     @GetMapping("/{id}")
     public CatalogItemResponse item(@PathVariable String id) {
-        long n;
-        try {
-            n = Long.parseUnsignedLong(id);
-        } catch (NumberFormatException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-        return items.findById(n)
+        return ItemIds.canonical(id)
+            .flatMap(items::findById)
             .map(CatalogItemResponse::from)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
@@ -38,7 +33,7 @@ public class CatalogController {
         String id, String image, String category, String categoryType, List<String> attributes, String color) {
 
         static CatalogItemResponse from(CatalogItem it) {
-            return new CatalogItemResponse(Long.toUnsignedString(it.id()), it.image(), it.category(),
+            return new CatalogItemResponse(it.id(), it.image(), it.category(),
                 it.categoryType(), it.attributes(), it.color());
         }
     }

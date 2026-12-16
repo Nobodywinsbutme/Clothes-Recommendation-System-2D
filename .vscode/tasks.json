@@ -16,7 +16,8 @@
     {
       "label": "backend: run",
       "type": "shell",
-      "command": "mvn spring-boot:run",
+      "command": "./mvnw spring-boot:run",
+      "windows": { "command": ".\\mvnw.cmd spring-boot:run" },
       "options": { "cwd": "${workspaceFolder}/backend" },
       "isBackground": true,
       "problemMatcher": []

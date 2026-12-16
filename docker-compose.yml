@@ -61,11 +61,13 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD}
       AI_SERVICE_URL: http://ai-service:8000
       CATALOG_IMAGE_DIR: /catalog/img
+      CATALOG_SEED_FILE: /catalog/seed/items.jsonl
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     volumes:
-      - ./data/all_outfits/items:/catalog/img/items:ro
+      - ./data/all_outfits/items:/catalog/img:ro
+      - ./seed/all_outfits:/catalog/seed:ro
     ports:
       - "8080:8080"
     depends_on:

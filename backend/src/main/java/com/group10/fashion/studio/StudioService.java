@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group10.fashion.catalog.CatalogItem;
 import com.group10.fashion.catalog.CatalogItemRepository;
+import com.group10.fashion.catalog.ItemIds;
 import com.group10.fashion.studio.LookRepository.BoardRow;
 import com.group10.fashion.studio.LookRepository.ItemRef;
 import com.group10.fashion.studio.LookRepository.Lasting;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,16 +41,22 @@ public class StudioService {
 
     static final String SAVE_FIRST = "Hãy lưu outfit trước khi chia sẻ.";
 
+    // 7 look mẫu cố định của frontend (frontend/lib/outfits.ts), không có trong bảng looks
+    private static final Pattern SAMPLE = Pattern.compile("look-[1-7]");
+
     private final LookRepository looks;
+    private final LikeRepository likes;
     private final CatalogItemRepository catalog;
     private final UserRepository users;
     private final AiOutfitClient ai;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
 
-    public StudioService(LookRepository looks, CatalogItemRepository catalog, UserRepository users,
-                         AiOutfitClient ai, PlatformTransactionManager txManager, ObjectMapper json) {
+    public StudioService(LookRepository looks, LikeRepository likes, CatalogItemRepository catalog,
+                         UserRepository users, AiOutfitClient ai, PlatformTransactionManager txManager,
+                         ObjectMapper json) {
         this.looks = looks;
+        this.likes = likes;
         this.catalog = catalog;
         this.users = users;
         this.ai = ai;
@@ -81,14 +89,14 @@ public class StudioService {
         aiRequest.put("previous", previous);
         aiRequest.put("priorPairs", priorPairs);
         aiRequest.put("preferences", preferences(user.getId()));
-        aiRequest.put("popularity", Map.of()); // điểm phổ biến sẽ có ở 005
+        aiRequest.put("popularity", likes.popularity());
 
         // 2. Gọi ai-service, lúc này không giữ transaction nào (có thể chờ tới 60 giây).
         JsonNode answer = ai.outfits(aiRequest);
 
         // 3. Kết quả từ dịch vụ khác cũng phải kiểm như dữ liệu người dùng gửi lên.
         List<ItemRef> refs = checkOutfit(answer);
-        Map<Long, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
+        Map<String, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
         if (items.size() != refs.size()) {
             throw AiOutfitClient.invalid();
         }
@@ -107,21 +115,17 @@ public class StudioService {
             itemResponses(refs, items), now, true, false, false, 0);
     }
 
-    /** outfit hợp lệ là [áo, quần] hoặc [đầm], mỗi id là số và không trùng nhau */
+    /** outfit hợp lệ là [áo, quần] hoặc [đầm], mỗi id là id chuẩn (xem ItemIds) và không trùng nhau */
     private List<ItemRef> checkOutfit(JsonNode answer) {
-        Map<String, Long> bySlot = new LinkedHashMap<>();
+        Map<String, String> bySlot = new LinkedHashMap<>();
         for (JsonNode node : answer) {
             JsonNode id = node.get("id");
             JsonNode slot = node.get("slot");
             if (id == null || slot == null || !slot.isTextual() || !(id.isTextual() || id.isIntegralNumber())) {
                 throw AiOutfitClient.invalid();
             }
-            long itemId;
-            try {
-                itemId = Long.parseUnsignedLong(id.asText());
-            } catch (NumberFormatException e) {
-                throw AiOutfitClient.invalid();
-            }
+            String idText = id.isIntegralNumber() ? id.bigIntegerValue().toString() : id.asText();
+            String itemId = ItemIds.canonical(idText).orElseThrow(AiOutfitClient::invalid);
             if (bySlot.put(slot.asText(), itemId) != null) {
                 throw AiOutfitClient.invalid(); // hai món cùng một slot
             }
@@ -154,7 +158,7 @@ public class StudioService {
     /** các món của một look, đúng dạng ai-service dùng cho "previous" */
     private List<Map<String, Object>> itemsForAi(String lookId) {
         List<ItemRef> refs = looks.items(List.of(lookId)).getOrDefault(lookId, List.of());
-        Map<Long, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
+        Map<String, CatalogItem> items = catalog.findByIds(refs.stream().map(ItemRef::itemId).toList());
         List<Map<String, Object>> out = new ArrayList<>();
         for (LookItemResponse i : itemResponses(refs, items)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -192,12 +196,45 @@ public class StudioService {
         }
     }
 
+    /** tim hoặc bỏ tim; được tim look của mình, look đã chia sẻ và 7 look mẫu */
+    public void love(String email, String lookId, boolean liked) {
+        User user = currentUser(email);
+        if (SAMPLE.matcher(lookId).matches()) {
+            if (liked) {
+                likes.loveSample(user.getId(), lookId, now());
+            } else {
+                likes.unloveSample(user.getId(), lookId);
+            }
+            return;
+        }
+        requireVisible(lookId, user);
+        if (liked) {
+            likes.loveLook(user.getId(), lookId, now());
+        } else {
+            likes.unloveLook(user.getId(), lookId);
+        }
+    }
+
+    /** ghi một lần việc người này đã thấy look; dùng cho độ phổ biến */
+    public void impression(String email, String lookId) {
+        User user = currentUser(email);
+        requireVisible(lookId, user);
+        likes.impression(user.getId(), lookId, now());
+    }
+
+    // look của người khác chưa chia sẻ thì trả lời như không tồn tại
+    private void requireVisible(String lookId, User user) {
+        if (!looks.visibleTo(lookId, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
 
     public BoardResponse board(String email) {
         Long viewerId = email == null ? null : users.findByEmail(email).map(User::getId).orElse(null);
         List<BoardRow> rows = looks.board(viewerId);
         Map<String, List<ItemRef>> refsByLook = looks.items(rows.stream().map(BoardRow::id).toList());
-        Map<Long, CatalogItem> items = catalog.findByIds(refsByLook.values().stream()
+        Map<String, CatalogItem> items = catalog.findByIds(refsByLook.values().stream()
             .flatMap(List::stream).map(ItemRef::itemId).collect(Collectors.toSet()));
 
         List<LookResponse> out = new ArrayList<>();
@@ -205,9 +242,10 @@ public class StudioService {
             List<ItemRef> refs = refsByLook.getOrDefault(row.id(), List.of());
             String description = row.description() != null ? row.description() : generatedDescription(refs, items);
             out.add(new LookResponse(row.id(), row.title(), description, row.author(), itemResponses(refs, items),
-                row.createdAt(), viewerId != null && viewerId == row.ownerId(), row.saved(), row.shared(), 0));
+                row.createdAt(), viewerId != null && viewerId == row.ownerId(), row.saved(), row.shared(), row.likes()));
         }
-        return new BoardResponse(out, List.of(), Map.of());
+        List<String> liked = viewerId == null ? List.of() : likes.liked(viewerId);
+        return new BoardResponse(out, liked, likes.sampleCounts());
     }
 
 
@@ -221,17 +259,17 @@ public class StudioService {
     }
 
     /** ví dụ "pink Blouse + blue Jeans" */
-    private static String generatedDescription(List<ItemRef> refs, Map<Long, CatalogItem> items) {
+    private static String generatedDescription(List<ItemRef> refs, Map<String, CatalogItem> items) {
         return refs.stream()
             .map(r -> items.get(r.itemId()))
             .map(i -> i.color() + " " + i.category())
             .collect(Collectors.joining(" + "));
     }
 
-    private static List<LookItemResponse> itemResponses(List<ItemRef> refs, Map<Long, CatalogItem> items) {
+    private static List<LookItemResponse> itemResponses(List<ItemRef> refs, Map<String, CatalogItem> items) {
         return refs.stream().map(r -> {
             CatalogItem i = items.get(r.itemId());
-            return new LookItemResponse(Long.toUnsignedString(i.id()), r.slot(), i.category(), i.color(), i.image(),
+            return new LookItemResponse(i.id(), r.slot(), i.category(), i.color(), i.image(),
                 i.attributes());
         }).toList();
     }

@@ -1,0 +1,1791 @@
+{
+  "info": {
+    "name": "STYLE w us - Backend API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API backend của nhóm 10, vừa để thử vừa làm tài liệu. Mỗi request có mô tả và response mẫu do backend trả về (riêng request ảnh không có mẫu). Response mẫu được ghi với ai-service giả luôn trả cùng một bộ đồ, nên mẫu của **Gợi ý outfit** và **Sửa look** giống nhau; chạy với ai-service thật thì bộ đồ sẽ khác.\n\n**Cách chạy**\n1. Bật hệ thống theo README (backend, MySQL, ai-service, Qdrant).\n2. Bấm **Run collection** và giữ nguyên thứ tự: request sau dùng `token` và `lookId` do request trước lưu lại.\n3. Muốn thử từng request thì gửi **Đăng ký** trước, rồi **Gợi ý outfit**.\n\nBackend ở địa chỉ khác thì đổi biến `baseUrl`. Mỗi lần chạy tạo một tài khoản và một look chia sẻ mới, nên đừng chạy trên database thật.\n\n**Lỗi** luôn có dạng `{status, error, message, path, timestamp}`, lỗi 400 có thể thêm `fieldErrors`."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "password",
+      "value": "password123"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "draftId",
+      "value": ""
+    },
+    {
+      "key": "lookId",
+      "value": ""
+    },
+    {
+      "key": "itemId",
+      "value": ""
+    },
+    {
+      "key": "itemImage",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Hệ thống",
+      "item": [
+        {
+          "name": "Backend còn sống",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Không cần token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"service\": \"backend\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Backend gọi được ai-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ping-ai",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ping-ai"
+              ]
+            },
+            "description": "Không cần token. ai-service tắt thì trả 503.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/ping-ai",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "ping-ai"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"backend\": \"ok\",\n  \"aiService\": \"ok\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Tài khoản",
+      "item": [
+        {
+          "name": "Đăng ký",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"email\", `demo${Date.now()}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Mỗi lần gửi tự tạo một email mới. Token trả về được lưu vào biến `token`, các request sau tự dùng.\n\nMật khẩu 8–72 ký tự. Email đã có → 409.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Lan Demo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Lan Demo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"token\": \"<jwt>\",\n  \"email\": \"demo1797410437931@example.com\",\n  \"displayName\": \"Lan Demo\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Sai email hoặc mật khẩu → 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"token\": \"<jwt>\",\n  \"email\": \"demo1797410437931@example.com\",\n  \"displayName\": \"Lan Demo\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tôi là ai",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Cần token."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 1,\n  \"email\": \"demo1797410437931@example.com\",\n  \"displayName\": \"Lan Demo\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Studio",
+      "item": [
+        {
+          "name": "Gợi ý outfit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const look = pm.response.json();",
+                  "pm.test(\"áo + quần hoặc một đầm\", () => pm.expect(look.items.map(i => i.slot).join(\"+\")).to.be.oneOf([\"top+bottom\", \"dress\"]));",
+                  "pm.collectionVariables.set(\"draftId\", look.id);",
+                  "pm.collectionVariables.set(\"itemId\", look.items[0].id);",
+                  "pm.collectionVariables.set(\"itemImage\", look.items[0].image);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/suggest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "suggest"
+              ]
+            },
+            "description": "`answers`: khóa là id câu hỏi, giá trị là danh sách lựa chọn (xem `frontend/lib/questions.ts`).\n\nLook trả về là bản nháp, chưa lưu. `items` là `[áo, quần/váy]` hoặc `[đầm]`. Id món là chuỗi, đừng đổi sang số vì JavaScript sẽ làm tròn.\n\nẢnh: `/api/catalog/` + `image`.\n\n- 422: không có món phù hợp\n- 502: ai-service trả kết quả sai\n- 503: ai-service tắt hoặc quá 120 giây\n\nLần gọi đầu sau khi bật ai-service có thể mất hơn một phút.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"occasion\": [\n      \"Work\"\n    ],\n    \"layout\": [\n      \"Top + trousers\"\n    ],\n    \"trouserType\": [\n      \"No preference\"\n    ],\n    \"style\": [\n      \"Elegant\"\n    ],\n    \"fit\": [\n      \"No preference\"\n    ],\n    \"palette\": [\n      \"No preference\"\n    ],\n    \"pattern\": [\n      \"No preference\"\n    ],\n    \"avoids\": [\n      \"None\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/suggest",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "suggest"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"answers\": {\n    \"occasion\": [\n      \"Work\"\n    ],\n    \"layout\": [\n      \"Top + trousers\"\n    ],\n    \"trouserType\": [\n      \"No preference\"\n    ],\n    \"style\": [\n      \"Elegant\"\n    ],\n    \"fit\": [\n      \"No preference\"\n    ],\n    \"palette\": [\n      \"No preference\"\n    ],\n    \"pattern\": [\n      \"No preference\"\n    ],\n    \"avoids\": [\n      \"None\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"2ce63f24-ad40-4c5c-bc8a-dc089e0d1a40\",\n  \"title\": \"top + pants\",\n  \"description\": \"charcoal top + olive pants\",\n  \"author\": \"Lan Demo\",\n  \"items\": [\n    {\n      \"id\": \"7033092688185866279\",\n      \"slot\": \"top\",\n      \"category\": \"top\",\n      \"color\": \"charcoal\",\n      \"image\": \"img/top_001.png\",\n      \"attributes\": [\n        \"soft vintage casual\"\n      ]\n    },\n    {\n      \"id\": \"11262761103809158304\",\n      \"slot\": \"bottom\",\n      \"category\": \"pants\",\n      \"color\": \"olive\",\n      \"image\": \"img/pants_001.png\",\n      \"attributes\": [\n        \"minimal vintage\"\n      ]\n    }\n  ],\n  \"createdAt\": \"2026-12-16T08:40:38.492951Z\",\n  \"mine\": true,\n  \"saved\": false,\n  \"shared\": false,\n  \"likes\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "Sửa look vừa gợi ý",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"lookId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/suggest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "suggest"
+              ]
+            },
+            "description": "Thêm `previousId` và `feedback` (câu trả lời khi người dùng chê look). `persistence: lasting` thì nhớ cho các lần gợi ý sau, `session` thì không.\n\nLook của người khác → 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"occasion\": [\n      \"Work\"\n    ],\n    \"layout\": [\n      \"Top + trousers\"\n    ],\n    \"trouserType\": [\n      \"No preference\"\n    ],\n    \"style\": [\n      \"Elegant\"\n    ],\n    \"fit\": [\n      \"No preference\"\n    ],\n    \"palette\": [\n      \"No preference\"\n    ],\n    \"pattern\": [\n      \"No preference\"\n    ],\n    \"avoids\": [\n      \"None\"\n    ]\n  },\n  \"previousId\": \"{{draftId}}\",\n  \"feedback\": {\n    \"reason\": [\n      \"Reject only this pairing\"\n    ],\n    \"persistence\": [\n      \"session\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/suggest",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "suggest"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"answers\": {\n    \"occasion\": [\n      \"Work\"\n    ],\n    \"layout\": [\n      \"Top + trousers\"\n    ],\n    \"trouserType\": [\n      \"No preference\"\n    ],\n    \"style\": [\n      \"Elegant\"\n    ],\n    \"fit\": [\n      \"No preference\"\n    ],\n    \"palette\": [\n      \"No preference\"\n    ],\n    \"pattern\": [\n      \"No preference\"\n    ],\n    \"avoids\": [\n      \"None\"\n    ]\n  },\n  \"previousId\": \"{{draftId}}\",\n  \"feedback\": {\n    \"reason\": [\n      \"Reject only this pairing\"\n    ],\n    \"persistence\": [\n      \"session\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"df1b96d2-8875-4023-813f-c4673dd6199b\",\n  \"title\": \"top + pants\",\n  \"description\": \"charcoal top + olive pants\",\n  \"author\": \"Lan Demo\",\n  \"items\": [\n    {\n      \"id\": \"7033092688185866279\",\n      \"slot\": \"top\",\n      \"category\": \"top\",\n      \"color\": \"charcoal\",\n      \"image\": \"img/top_001.png\",\n      \"attributes\": [\n        \"soft vintage casual\"\n      ]\n    },\n    {\n      \"id\": \"11262761103809158304\",\n      \"slot\": \"bottom\",\n      \"category\": \"pants\",\n      \"color\": \"olive\",\n      \"image\": \"img/pants_001.png\",\n      \"attributes\": [\n        \"minimal vintage\"\n      ]\n    }\n  ],\n  \"createdAt\": \"2026-12-16T08:40:38.553422Z\",\n  \"mine\": true,\n  \"saved\": false,\n  \"shared\": false,\n  \"likes\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "Lưu look",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{lookId}}/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{lookId}}",
+                "save"
+              ]
+            },
+            "description": "`title` bắt buộc, tối đa 80 ký tự. `description` tùy chọn, tối đa 300; bỏ trống thì backend tự ghép từ các món.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Đi làm thứ hai\",\n  \"description\": \"Gọn gàng, dễ mặc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{lookId}}/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{lookId}}",
+                    "save"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Đi làm thứ hai\",\n  \"description\": \"Gọn gàng, dễ mặc\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"saved\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Chia sẻ look",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{lookId}}/share",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{lookId}}",
+                "share"
+              ]
+            },
+            "description": "Phải lưu trước, nếu không → 409. Chia sẻ rồi thì ai cũng thấy trên Discovery."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{lookId}}/share",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{lookId}}",
+                    "share"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"shared\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tim look",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{lookId}}/love",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{lookId}}",
+                "love"
+              ]
+            },
+            "description": "`liked: false` để bỏ tim. Gửi lặp lại không bị đếm hai lần. Dùng được cho look của mình, look đã chia sẻ và look mẫu `look-1` … `look-7`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"liked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{lookId}}/love",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{lookId}}",
+                    "love"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"liked\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"liked\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tim look mẫu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/look-3/love",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "look-3",
+                "love"
+              ]
+            },
+            "description": "Số tim của look mẫu nằm trong `sampleCounts` của board.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"liked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/look-3/love",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "look-3",
+                    "love"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"liked\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"liked\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ghi nhận đã xem look",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{lookId}}/impression",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{lookId}}",
+                "impression"
+              ]
+            },
+            "description": "Frontend gọi khi thẻ look hiện trên màn hình. Không có body trả về."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{lookId}}/impression",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{lookId}}",
+                    "impression"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Board khi đã đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const board = pm.response.json();",
+                  "const id = pm.collectionVariables.get(\"lookId\");",
+                  "pm.test(\"look vừa chia sẻ có 1 tim\", () => pm.expect(board.looks.find(l => l.id === id)).to.include({shared: true, saved: true, mine: true, likes: 1}));",
+                  "pm.test(\"liked có look và look mẫu\", () => pm.expect(board.liked).to.include.members([id, \"look-3\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio"
+              ]
+            },
+            "description": "`looks`: look đã chia sẻ, look mình đã lưu và look của mình mà mình đã tim, mới nhất trước.\n`liked`: id look và look mẫu mình đang tim.\n`sampleCounts`: chỉ có look mẫu được tim ít nhất một lần."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"looks\": [\n    {\n      \"id\": \"df1b96d2-8875-4023-813f-c4673dd6199b\",\n      \"title\": \"Đi làm thứ hai\",\n      \"description\": \"Gọn gàng, dễ mặc\",\n      \"author\": \"Lan Demo\",\n      \"items\": [\n        {\n          \"id\": \"7033092688185866279\",\n          \"slot\": \"top\",\n          \"category\": \"top\",\n          \"color\": \"charcoal\",\n          \"image\": \"img/top_001.png\",\n          \"attributes\": [\n            \"soft vintage casual\"\n          ]\n        },\n        {\n          \"id\": \"11262761103809158304\",\n          \"slot\": \"bottom\",\n          \"category\": \"pants\",\n          \"color\": \"olive\",\n          \"image\": \"img/pants_001.png\",\n          \"attributes\": [\n            \"minimal vintage\"\n          ]\n        }\n      ],\n      \"createdAt\": \"2026-12-16T08:40:38.553422Z\",\n      \"mine\": true,\n      \"saved\": true,\n      \"shared\": true,\n      \"likes\": 1\n    }\n  ],\n  \"liked\": [\n    \"df1b96d2-8875-4023-813f-c4673dd6199b\",\n    \"look-3\"\n  ],\n  \"sampleCounts\": {\n    \"look-3\": 1\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Board khi chưa đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"liked rỗng\", () => pm.expect(pm.response.json().liked).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio"
+              ]
+            },
+            "description": "Chỉ có look đã chia sẻ; `liked` luôn rỗng.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"looks\": [\n    {\n      \"id\": \"df1b96d2-8875-4023-813f-c4673dd6199b\",\n      \"title\": \"Đi làm thứ hai\",\n      \"description\": \"Gọn gàng, dễ mặc\",\n      \"author\": \"Lan Demo\",\n      \"items\": [\n        {\n          \"id\": \"7033092688185866279\",\n          \"slot\": \"top\",\n          \"category\": \"top\",\n          \"color\": \"charcoal\",\n          \"image\": \"img/top_001.png\",\n          \"attributes\": [\n            \"soft vintage casual\"\n          ]\n        },\n        {\n          \"id\": \"11262761103809158304\",\n          \"slot\": \"bottom\",\n          \"category\": \"pants\",\n          \"color\": \"olive\",\n          \"image\": \"img/pants_001.png\",\n          \"attributes\": [\n            \"minimal vintage\"\n          ]\n        }\n      ],\n      \"createdAt\": \"2026-12-16T08:40:38.553422Z\",\n      \"mine\": false,\n      \"saved\": true,\n      \"shared\": true,\n      \"likes\": 1\n    }\n  ],\n  \"liked\": [],\n  \"sampleCounts\": {\n    \"look-3\": 1\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Catalog",
+      "item": [
+        {
+          "name": "Chi tiết một món",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"id là chuỗi\", () => pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"itemId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/items/{{itemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalog",
+                "items",
+                "{{itemId}}"
+              ]
+            },
+            "description": "Không cần token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/catalog/items/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "catalog",
+                    "items",
+                    "{{itemId}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"7033092688185866279\",\n  \"image\": \"img/top_001.png\",\n  \"category\": \"top\",\n  \"categoryType\": \"upper\",\n  \"attributes\": [\n    \"soft vintage casual\"\n  ],\n  \"color\": \"charcoal\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Ảnh một món",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"là ảnh\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\//));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/{{itemImage}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalog",
+                "{{itemImage}}"
+              ]
+            },
+            "description": "Không cần token. `itemImage` là trường `image` của món, ví dụ `img/top_031.png`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Các lỗi thường gặp",
+      "item": [
+        {
+          "name": "401 thiếu token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Token thiếu, sai hoặc hết hạn đều trả 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json;charset=UTF-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn\",\n  \"path\": \"/api/auth/me\",\n  \"timestamp\": \"2026-12-16T08:40:38.932173856Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "401 sai mật khẩu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Không cho biết sai email hay sai mật khẩu.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"sai-mat-khau\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"sai-mat-khau\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Email hoặc mật khẩu không đúng\",\n  \"path\": \"/api/auth/login\",\n  \"timestamp\": \"2026-12-16T08:40:39.024079347Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "409 email đã dùng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Lan Demo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Lan Demo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 409,\n  \"error\": \"Conflict\",\n  \"message\": \"Email đã được sử dụng\",\n  \"path\": \"/api/auth/register\",\n  \"timestamp\": \"2026-12-16T08:40:39.052793280Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "400 thiếu trường liked",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));",
+                  "pm.test(\"fieldErrors chỉ ra liked\", () => pm.expect(pm.response.json().fieldErrors.map(e => e.field)).to.include(\"liked\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{lookId}}/love",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{lookId}}",
+                "love"
+              ]
+            },
+            "description": "Lỗi dữ liệu có thêm `fieldErrors` chỉ ra từng trường sai.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{lookId}}/love",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{lookId}}",
+                    "love"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 400,\n  \"error\": \"Bad Request\",\n  \"message\": \"Dữ liệu không hợp lệ\",\n  \"path\": \"/api/studio/df1b96d2-8875-4023-813f-c4673dd6199b/love\",\n  \"timestamp\": \"2026-12-16T08:40:39.093133323Z\",\n  \"fieldErrors\": [\n    {\n      \"field\": \"liked\",\n      \"message\": \"Không được để trống\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "409 chia sẻ look chưa lưu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/{{draftId}}/share",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "{{draftId}}",
+                "share"
+              ]
+            },
+            "description": ""
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/{{draftId}}/share",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "{{draftId}}",
+                    "share"
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 409,\n  \"error\": \"Conflict\",\n  \"message\": \"Hãy lưu outfit trước khi chia sẻ.\",\n  \"path\": \"/api/studio/2ce63f24-ad40-4c5c-bc8a-dc089e0d1a40/share\",\n  \"timestamp\": \"2026-12-16T08:40:39.130749846Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "404 look không tồn tại",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"body lỗi chung\", () => pm.expect(pm.response.json()).to.include.keys(\"status\", \"error\", \"message\", \"path\", \"timestamp\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/studio/00000000-0000-0000-0000-000000000000/love",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "studio",
+                "00000000-0000-0000-0000-000000000000",
+                "love"
+              ]
+            },
+            "description": "Look chưa chia sẻ của người khác cũng trả 404, để không lộ là nó tồn tại.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"liked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/studio/00000000-0000-0000-0000-000000000000/love",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "studio",
+                    "00000000-0000-0000-0000-000000000000",
+                    "love"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"liked\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": 404,\n  \"error\": \"Not Found\",\n  \"message\": \"Không tìm thấy\",\n  \"path\": \"/api/studio/00000000-0000-0000-0000-000000000000/love\",\n  \"timestamp\": \"2026-12-16T08:40:39.166875716Z\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

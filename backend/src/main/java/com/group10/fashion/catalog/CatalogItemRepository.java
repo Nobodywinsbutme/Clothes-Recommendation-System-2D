@@ -32,17 +32,18 @@ public class CatalogItemRepository {
 
     private static final String COLUMNS = "select id, image, category, category_type, attributes, color from catalog_items";
 
-    public Optional<CatalogItem> findById(long id) {
+    // id truyền vào là chuỗi để MySQL so chuỗi với chuỗi và dùng được khóa chính
+    public Optional<CatalogItem> findById(String id) {
         return jdbc.query(COLUMNS + " where id = ?", this::map, id).stream().findFirst();
     }
 
     /** các món tìm thấy, theo id; id không có trong catalog thì không có trong kết quả */
-    public Map<Long, CatalogItem> findByIds(Collection<Long> ids) {
+    public Map<String, CatalogItem> findByIds(Collection<String> ids) {
         if (ids.isEmpty()) {
             return Map.of();
         }
         String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
-        Map<Long, CatalogItem> found = new HashMap<>();
+        Map<String, CatalogItem> found = new HashMap<>();
         jdbc.query(COLUMNS + " where id in (" + marks + ")", this::map, ids.toArray())
             .forEach(item -> found.put(item.id(), item));
         return found;
@@ -50,7 +51,7 @@ public class CatalogItemRepository {
 
     private CatalogItem map(ResultSet rs, int row) throws SQLException {
         return new CatalogItem(
-            rs.getLong("id"),
+            rs.getString("id"),
             rs.getString("image"),
             rs.getString("category"),
             rs.getString("category_type"),
