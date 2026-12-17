@@ -31,7 +31,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -115,7 +114,9 @@ public class StudioService {
             itemResponses(refs, items), now, true, false, false, 0);
     }
 
-    /** outfit hợp lệ là [áo, quần] hoặc [đầm], mỗi id là id chuẩn (xem ItemIds) và không trùng nhau */
+    private static final List<String> EXTRAS = List.of("shoes", "bag", "accessory");
+
+    /** Store garments first, then at most one item per optional slot. */
     private List<ItemRef> checkOutfit(JsonNode answer) {
         Map<String, String> bySlot = new LinkedHashMap<>();
         for (JsonNode node : answer) {
@@ -130,15 +131,18 @@ public class StudioService {
                 throw AiOutfitClient.invalid(); // hai món cùng một slot
             }
         }
-        boolean topAndBottom = bySlot.keySet().equals(Set.of("top", "bottom"));
-        boolean dress = bySlot.keySet().equals(Set.of("dress"));
-        if (!topAndBottom && !dress || new HashSet<>(bySlot.values()).size() != bySlot.size()) {
+        List<String> slots = new ArrayList<>(bySlot.containsKey("dress")
+            ? List.of("dress") : List.of("top", "bottom"));
+        EXTRAS.stream().filter(bySlot::containsKey).forEach(slots::add);
+        if (bySlot.size() != slots.size() || !bySlot.keySet().containsAll(slots)
+            || new HashSet<>(bySlot.values()).size() != bySlot.size()) {
             throw AiOutfitClient.invalid();
         }
-        if (dress) {
-            return List.of(new ItemRef(0, "dress", bySlot.get("dress")));
+        List<ItemRef> refs = new ArrayList<>();
+        for (String slot : slots) {
+            refs.add(new ItemRef(refs.size(), slot, bySlot.get(slot)));
         }
-        return List.of(new ItemRef(0, "top", bySlot.get("top")), new ItemRef(1, "bottom", bySlot.get("bottom")));
+        return refs;
     }
 
     /** feedback "lasting" người dùng đã xác nhận: chê bộ nào, cặp nào, vì sao */
@@ -148,7 +152,8 @@ public class StudioService {
             List<Map<String, Object>> items = itemsForAi(l.replacedId());
             Map<String, Object> pref = new LinkedHashMap<>();
             pref.put("items", items);
-            pref.put("pair", items.stream().map(i -> (String) i.get("id")).collect(Collectors.joining("-")));
+            pref.put("pair", items.stream().filter(i -> !EXTRAS.contains(i.get("slot")))
+                .map(i -> (String) i.get("id")).collect(Collectors.joining("-")));
             pref.put("feedback", readJson(l.feedback()));
             out.add(pref);
         }

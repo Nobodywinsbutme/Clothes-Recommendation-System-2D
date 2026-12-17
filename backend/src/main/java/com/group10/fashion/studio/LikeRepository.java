@@ -74,7 +74,7 @@ public class LikeRepository {
                 select look_id, concat('item:', item_id) as k from look_items
                 union all
                 select look_id, concat('pair:', group_concat(item_id order by position separator '-'))
-                from look_items group by look_id
+                from look_items where slot in ('top', 'bottom', 'dress') group by look_id
             ), people as (
                 select id as look_id, owner_id as user_id, 0 as loved from looks
                 union all select look_id, user_id, 0 from look_impressions

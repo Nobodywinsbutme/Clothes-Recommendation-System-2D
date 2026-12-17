@@ -10,6 +10,8 @@ from fastapi import HTTPException
 from qdrant_client import models
 
 from . import config
+from .photo_review import approved
+from .accessories import SLOTS, select_accessories
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 IMAGE_ROOT = Path(os.getenv("CATALOG_IMAGE_DIR", DATA_DIR / (
@@ -118,6 +120,8 @@ def candidates(q, clip, vector, slot, categories, answers, excluded, popularity,
         image = Path(p["image"])
         # Both catalogs expose photos through the backend's /api/catalog/img/ route.
         if config.COLLECTION == "all_outfits":
+            if not approved(p["image"]):
+                continue
             if len(image.parts) != 3 or image.parts[:2] != ("all_outfits", "items"):
                 continue
             image = Path("img") / image.name
@@ -173,11 +177,11 @@ def recommend(q, clip, request):
     penalties, directions, banned = personal_history(request.get("preferences", []))
     banned.update(request.get("priorPairs", []))
     if old:
-        banned.add("-".join(str(i["id"]) for i in old.values()))
+        banned.add("-".join(str(i["id"]) for i in old.values() if i["slot"] not in SLOTS.values()))
     popularity = request.get("popularity", {})
     pools = []
     for slot, categories in slots.items():
-        if slot in old and slot == keep:
+        if slot in old and slot == keep and (config.COLLECTION != "all_outfits" or approved(old[slot]["image"])):
             pools.append([(0., old[slot])])
             continue
         prefs = dict(a)
@@ -223,4 +227,18 @@ def recommend(q, clip, request):
     best = max(eligible, key=score, default=None)
     if best is None:
         raise HTTPException(422, "No eligible combination remains for these preferences.")
-    return [item for _, item in best]
+    garments = [item for _, item in best]
+    if config.COLLECTION != "all_outfits":
+        return garments
+
+    # Rank accessories only after choosing the garments, without expanding the pair search.
+    prefs = {**a, **f}
+    context = [first(prefs, k) for k in ("occasion", "occasionAdjustment", "style", "palette", "catalogColor")]
+    context.extend(item["color"] + " " + item["category"] for item in garments)
+    prompt = "Shoes, handbag and accessories for " + ", ".join(
+        term for term in context if term and term != "No preference")
+    vector = clip.encode_texts([prompt])[0].cpu().tolist()
+    filt = models.Filter(must=[models.FieldCondition(key="category", match=models.MatchAny(any=list(SLOTS)))])
+    hits = q.query_points(config.COLLECTION, query=vector, query_filter=filt,
+                          limit=300, with_vectors=False).points
+    return garments + select_accessories(hits, garments, IMAGE_ROOT, NEUTRAL, popularity)

@@ -83,6 +83,10 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     container_name: fashion-frontend
+    environment:
+      CATALOG_IMAGE_DIR: /catalog/img
+    volumes:
+      - ./data/all_outfits/items:/catalog/img:ro
     ports:
       - "3000:3000"
     depends_on:
