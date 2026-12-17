@@ -826,17 +826,9 @@ legend {
   flex-shrink: 0;
 }
 .results-caption {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   margin: 24px 0 16px;
   color: var(--muted);
   font-size: 0.75rem;
-}
-.results-caption > span:last-child {
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 .outfit-grid {
   display: grid;
@@ -1541,9 +1533,6 @@ h1[tabindex="-1"]:focus {
   }
   .hero-actions .button {
     min-width: 130px;
-  }
-  .results-caption > span:last-child {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

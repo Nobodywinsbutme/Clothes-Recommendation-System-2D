@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, SlidersHorizontal, Heart, LoaderCircle } from "lucide-react";
+import { Search, Heart, LoaderCircle } from "lucide-react";
 import SiteShell from "@/components/site-shell";
 import OutfitCard from "@/components/outfit-card";
 import {
@@ -80,14 +80,8 @@ export default function DiscoveryPage() {
             />
           </div>
         </div>
-        <div className="results-caption">
-          <span role="status">
-            {outfits.length} {outfits.length === 1 ? "look" : "looks"} to
-            explore
-          </span>
-          <span>
-            <SlidersHorizontal size={14} /> Curated inspiration
-          </span>
+        <div className="results-caption" role="status">
+          {outfits.length} {outfits.length === 1 ? "look" : "looks"} to explore
         </div>
         {(error || storageError) && (
           <p role="alert" className="error-message">
