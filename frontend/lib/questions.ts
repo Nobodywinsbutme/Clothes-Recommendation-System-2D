@@ -15,6 +15,7 @@ export const TOPS = ["Blouse", "Button-Down", "Tank", "Top", "Tee", "Sweater", "
 export const TROUSERS = ["Joggers", "Sweatpants", "Jeggings", "Leggings", "Culottes", "Gauchos", "Jodhpurs", "Capris"];
 export const MATERIALS = ["Denim", "Cotton", "Knit texture", "No preference"];
 export const QUESTIONS = [
+  question("gender", "What is your gender?", ["Female", "Male", "Non-binary", "Other", "Prefer not to say"]),
   question("occasion", "Which occasion are you dressing for?", ["School", "Work", "Street / casual outing", "Date", "Party"]),
   question("layout", "What would you like your outfit to include?", ["Top + trousers", "Top + skirt", "Dress", "Let the system choose"]),
   question("style", "How would you like to look today?", ["Simple and easy to wear", "Elegant", "Active", "Edgy", "Soft / gentle", "No preference"]),

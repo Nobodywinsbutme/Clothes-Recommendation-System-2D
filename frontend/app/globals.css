@@ -884,9 +884,53 @@ legend {
   border-radius: 9px;
   overflow: hidden;
 }
-.outfit-image img {
+.look-photos {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: min(4%, 14px);
+}
+.missing-photo {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  background: #fff9ef;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+.look-photos img {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  padding: 14px;
+}
+.look-pair, .look-complete {
+  grid-template-rows: minmax(0, 44fr) minmax(0, 56fr);
+  row-gap: 2%;
+}
+.look-complete {
+  grid-template-columns: minmax(0, 22fr) minmax(0, 56fr) minmax(0, 22fr);
+  column-gap: 2%;
+}
+.look-photos > * { min-width: 0; min-height: 0; }
+.look-complete [data-slot="bag"] { grid-area: 1 / 1 / 3 / 2; }
+.look-complete [data-slot="accessory"] { grid-area: 1 / 3; }
+.look-complete [data-slot="shoes"] { grid-area: 2 / 3; object-position: center 85%; }
+.look-complete [data-slot="dress"] { grid-area: 1 / 2 / 3 / 3; }
+.look-complete [data-slot="top"], .look-complete [data-slot="bottom"] { grid-column: 2; }
+.look-photos [data-slot="top"] {
+  grid-row: 1;
+  object-position: center bottom;
+}
+.look-photos [data-slot="bottom"] {
+  grid-row: 2;
+  object-position: center top;
 }
 .outfit-copy {
   flex: 1;
@@ -1132,14 +1176,6 @@ h1[tabindex="-1"]:focus {
   border: 1px solid #d7a3a8;
   box-shadow: 0 6px 20px #6e33450a;
   overflow: hidden;
-}
-.result-image img {
-  object-fit: contain;
-  padding: 14px;
-}
-.result-title {
-  font-family: var(--font-serif);
-  font-size: 1.35rem;
 }
 .name-form {
   max-width: 350px;

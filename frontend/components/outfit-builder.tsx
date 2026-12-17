@@ -65,7 +65,13 @@ export default function OutfitBuilder() {
       const raw = sessionStorage.getItem(key);
       if (raw) {
         const value: unknown = JSON.parse(raw);
-        if (validDraft(value)) setDraft(value);
+        if (validDraft(value)) {
+          // Older sessions started with occasion. Keep their answers and ask gender first.
+          if (value.stage === "questions" && !value.answers.gender?.length) {
+            value.step = 0;
+          }
+          setDraft(value);
+        }
       }
     } catch {
       setDraftWarning(
@@ -358,8 +364,6 @@ export default function OutfitBuilder() {
             </div>
             {stage === "result" && (
               <>
-                <p className="result-title">{outfit.title}</p>
-                {answers.avoids?.some(v=>v!=="None") && <p className="field-help">We checked the available catalog tags for your exclusions. Please check the photos for unlabelled details.</p>}
                 <div className="builder-actions">
                   <button
                     className="button button-secondary"

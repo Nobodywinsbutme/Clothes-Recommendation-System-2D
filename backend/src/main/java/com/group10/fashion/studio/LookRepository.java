@@ -81,6 +81,7 @@ public class LookRepository {
             )
             select group_concat(i.item_id order by i.position separator '-')
             from chain c join look_items i on i.look_id = c.id
+            where i.slot in ('top', 'bottom', 'dress')
             group by c.id""", String.class, lookId, ownerId, ownerId);
     }
 

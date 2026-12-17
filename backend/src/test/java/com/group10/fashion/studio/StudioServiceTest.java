@@ -109,6 +109,24 @@ class StudioServiceTest {
     }
 
     @Test
+    void dressWithAccessoriesKeepsGarmentFirst() throws Exception {
+        signedIn();
+        when(ai.outfits(any())).thenReturn(json.readTree("""
+            [{"id":"22","slot":"bag"},{"id":"198817","slot":"dress"},
+             {"id":"21","slot":"shoes"},{"id":"23","slot":"accessory"}]
+            """));
+        when(catalog.findByIds(any())).thenReturn(Map.of(
+            "198817", dress(),
+            "21", new CatalogItem("21", "img/shoes.png", "shoes", "footwear", List.of(), "white"),
+            "22", new CatalogItem("22", "img/bag.png", "bag", "accessory", List.of(), "black"),
+            "23", new CatalogItem("23", "img/watch.png", "watch", "accessory", List.of(), "gold")));
+        LookResponse result = service.suggest(EMAIL,
+            new SuggestRequest(Map.of("layout", List.of("Dress")), null, null));
+        assertThat(result.items()).extracting(LookItemResponse::slot)
+            .containsExactly("dress", "shoes", "bag", "accessory");
+    }
+
+    @Test
     @DisplayName("suggest: gửi câu trả lời cho AI, kiểm tra catalog rồi lưu look")
     void suggestStoresOutfitReturnedByAi() throws Exception {
         signedIn();

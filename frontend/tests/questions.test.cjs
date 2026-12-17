@@ -9,8 +9,17 @@ const source = new Module(filename, module);
 source._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
 const { QUESTIONS, onboardingQuestions, dislikeQuestions, selectAnswer } = source.exports;
 const ids = (answers, layout = 'separates') => dislikeQuestions(answers, layout).map(q => q.id);
-test('seven required questions and conditional garment and exact color questions', () => {
-  assert.equal(QUESTIONS.length, 7);
+test('gender is single-choice before occasion, including conditional flows', () => {
+  for (const layout of ['Dress', 'Top + trousers', 'Top + skirt']) {
+    const [gender, occasion] = onboardingQuestions({ layout: [layout] });
+    assert.equal(gender.id, 'gender');
+    assert.equal(occasion.id, 'occasion');
+    assert.ok(gender.options.some(o => o.id === 'Prefer not to say'));
+    assert.deepEqual(selectAnswer(['Female'], 'Male', gender.multi), ['Male']);
+  }
+});
+test('eight required questions and conditional garment and exact color questions', () => {
+  assert.equal(QUESTIONS.length, 8);
   assert.ok(!onboardingQuestions({}).some(q => q.id === 'dressLength'));
   assert.ok(onboardingQuestions({ layout: ['Dress'] }).some(q => q.id === 'dressLength'));
   assert.ok(onboardingQuestions({ layout: ['Top + trousers'] }).some(q => q.id === 'trouserType'));
